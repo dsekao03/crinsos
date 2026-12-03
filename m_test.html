@@ -1,0 +1,403 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
+<title>1차소성 진입 복사</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
+<style>
+/* 배치: 선택줄(라인 · 주기 · 초기화) → 입력 줄 2개(입력 → 미리보기 → 복사) */
+:root{
+  --bg:#e8ecf1; --surface:#ffffff; --field:#f2f5f8; --ink:#16202b; --muted:#566473; --line:#d0d8e1;
+  --accent:#1d4ed8; --on-accent:#ffffff; --heat:#a34508; --heat-bg:#fcecdc; --danger:#b91c1c; --ok:#0f7a4f;
+  --toast:#16202b; --on-toast:#ffffff; --toast-act:#a9c0ff; --sub-bg:#e2e9fb; --sub-ink:#1a43b8;
+  --sans:"IBM Plex Sans KR",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,"IBM Plex Sans KR","Apple SD Gothic Neo",monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#0e1318; --surface:#171e26; --field:#222c37; --ink:#e7edf3; --muted:#9aa9b9; --line:#303d4b;
+    --accent:#3563e0; --on-accent:#ffffff; --heat:#ffb066; --heat-bg:#38271a; --danger:#ff8078; --ok:#13794f;
+    --toast:#e7edf3; --on-toast:#16202b; --toast-act:#1d4ed8; color-scheme:dark;
+    --sub-bg:#24345e; --sub-ink:#c3d3ff;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0e1318; --surface:#171e26; --field:#222c37; --ink:#e7edf3; --muted:#9aa9b9; --line:#303d4b;
+  --accent:#3563e0; --on-accent:#ffffff; --heat:#ffb066; --heat-bg:#38271a; --danger:#ff8078; --ok:#13794f;
+  --toast:#e7edf3; --on-toast:#16202b; --toast-act:#1d4ed8; color-scheme:dark;
+  --sub-bg:#24345e; --sub-ink:#c3d3ff;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;-webkit-text-size-adjust:100%}
+.app{max-width:480px;margin:0 auto;display:flex;flex-direction:column;gap:12px;
+  padding-block:12px 96px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button,select,input{font:inherit;color:inherit;margin:0}
+button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:1px}
+
+.bar{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) auto;gap:8px}
+.pick{position:relative;display:block;background:var(--surface);border:1.5px solid var(--line);border-radius:12px;height:62px}
+.pick .cap{position:absolute;top:6px;left:12px;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.04em;pointer-events:none;white-space:nowrap}
+.pick .cap b{color:var(--heat);font-weight:700}
+.pick select{appearance:none;-webkit-appearance:none;width:100%;height:100%;border:0;border-radius:11px;background:transparent;
+  padding:18px 26px 2px 12px;font-size:19px;font-weight:700;cursor:pointer}
+.pick select option{background:var(--surface);color:var(--ink)}
+.pick::after{content:"";position:absolute;right:12px;top:34px;width:7px;height:7px;border:solid var(--muted);border-width:0 2px 2px 0;transform:rotate(45deg);pointer-events:none}
+.pick.bad{border-color:var(--danger)}
+.reset{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;height:62px;min-width:68px;padding:0 10px;
+  background:var(--surface);border:1.5px solid var(--line);border-radius:12px;color:var(--danger);font-size:13px;font-weight:700}
+.reset svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.reset:active{background:var(--field)}
+
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 10px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{margin:0 2px;font-size:13px;font-weight:700;color:var(--muted)}
+.fields{display:grid;grid-template-columns:minmax(0,3.2fr) minmax(0,5fr) 10px minmax(0,5fr) minmax(0,3.7fr) minmax(0,5.2fr);column-gap:4px;align-items:end}
+/* 두 번째 줄: 첫 줄과 칸 폭이 같도록 6칸 구조(합계 22.1fr + 10px)를 유지하고, 번호 칸과 같은 폭의 3번째 칸에 복사 버튼을 둔다 */
+.fields.short{grid-template-columns:minmax(0,3.2fr) minmax(0,5fr) minmax(0,3.2fr) 10px minmax(0,5.3fr) minmax(0,5.4fr)}
+.f{display:flex;flex-direction:column;gap:3px;min-width:0}
+.f span{font-size:11px;color:var(--muted);text-align:center}
+.f input{width:100%;min-width:0;height:48px;padding:0;text-align:center;background:var(--field);border:1.5px solid var(--line);border-radius:8px;
+  font-family:var(--mono);font-size:16px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.f input::placeholder{color:var(--muted);opacity:.55;font-weight:500}
+.f input:focus{border-color:var(--accent);background:var(--surface)}
+.f input[aria-invalid="true"]{border-color:var(--danger);color:var(--danger)}
+@media (max-width:340px){.card{padding-inline:6px}.f input{letter-spacing:-.05em}}
+.tilde{height:48px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-family:var(--mono)}
+
+.preview{margin:0;background:var(--field);border-radius:10px;padding:10px 8px;overflow-x:auto;white-space:pre;
+  font-family:var(--mono);font-size:13.5px;font-weight:500;line-height:1.9;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
+.preview .ph{color:var(--muted);opacity:.6}
+.preview .next{background:var(--heat-bg);color:var(--heat);font-weight:600;border-radius:4px;padding:2px 4px;margin-left:-4px}
+.preview .next .ph{color:var(--heat)}
+.msg{margin:0 2px;color:var(--danger);font-size:13px;font-weight:700}
+.actions{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px}
+.copy{height:52px;border:0;border-radius:12px;background:var(--accent);color:var(--on-accent);font-size:17px;font-weight:700}
+.copy:active{filter:brightness(.88)}
+.copy.sub{background:var(--sub-bg);color:var(--sub-ink)}
+.copy.mini{height:48px;border-radius:8px;padding:0;font-size:14px;white-space:nowrap}
+.copy.done{background:var(--ok);color:var(--on-accent)}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:20;
+  width:calc(100% - 32px);max-width:420px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+  background:var(--toast);color:var(--on-toast);border-radius:12px;padding:6px 6px 6px 16px;font-size:14px;box-shadow:0 8px 24px rgb(0 0 0/.25)}
+.toast button{background:transparent;border:0;color:var(--toast-act);font-weight:700;min-height:44px;padding:0 14px}
+</style>
+</head>
+<body>
+
+<main class="app">
+  <div class="bar">
+    <label class="pick">
+      <span class="cap">라인</span>
+      <select id="line">
+        <option value="" disabled selected>선택</option>
+        <option value="A">A라인</option>
+        <option value="B">B라인</option>
+        <option value="C">C라인</option>
+        <option value="D">D라인</option>
+      </select>
+    </label>
+    <label class="pick">
+      <span class="cap">주기 <b id="gap"></b></span>
+      <select id="cycle">
+        <option value="" disabled selected>선택</option>
+        <option value="16">16</option>
+        <option value="18">18</option>
+        <option value="20">20</option>
+        <option value="22">22</option>
+        <option value="24">24</option>
+      </select>
+    </label>
+    <button type="button" class="reset" id="reset">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>
+      초기화
+    </button>
+  </div>
+
+  <div id="rows" style="display:contents"></div>
+</main>
+
+<template id="rowTpl">
+  <section class="card">
+    <h2></h2>
+    <div class="fields">
+      <label class="f"><span>번호</span><input data-k="no" inputmode="numeric" maxlength="3" placeholder="000" autocomplete="off" enterkeyhint="next"></label>
+      <label class="f"><span>시작</span><input data-k="start" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" enterkeyhint="next"></label>
+      <div class="tilde" aria-hidden="true">~</div>
+      <label class="f"><span>종료</span><input data-k="end" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" enterkeyhint="next"></label>
+      <label class="f"><span>수량 ea</span><input data-k="ea" inputmode="numeric" maxlength="4" placeholder="000" autocomplete="off" enterkeyhint="next"></label>
+      <label class="f"><span>중량 kg</span><input data-k="kg" inputmode="decimal" maxlength="6" placeholder="0000" autocomplete="off" enterkeyhint="done"></label>
+    </div>
+    <pre class="preview" aria-label="복사될 내용"></pre>
+    <p class="msg" role="alert" hidden></p>
+    <div class="actions"></div>
+  </section>
+</template>
+
+<div class="toast" id="toast" role="status" hidden>
+  <span>모두 초기화했어요</span>
+  <button type="button" id="undo">되돌리기</button>
+</div>
+
+<script>
+(() => {
+  const GAP = {16: 6, 18: 7, 20: 8, 22: 9, 24: 10};
+  const KEYS = ['no', 'start', 'end', 'ea', 'kg'];
+  const ROW_KEYS = [KEYS, ['no', 'start']]; // 두 번째 줄은 번호·시작 칸만 있음
+  const STORE = 'kiln-entry-v1';
+  const $ = (id) => document.getElementById(id);
+  const lineEl = $('line'), cycleEl = $('cycle'), toast = $('toast');
+
+  const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  const pad = (n) => String(n).padStart(2, '0');
+  const addMinutes = (t, m) => {
+    const [h, min] = t.split(':').map(Number);
+    const total = (h * 60 + min + m) % 1440;
+    return pad(Math.floor(total / 60)) + ':' + pad(total % 60);
+  };
+  // 숫자만 입력해도 00:00 모양으로 바꿔줌 (930 → 09:30)
+  const formatTime = (raw) => {
+    let d = raw.replace(/\D/g, '');
+    if (d && Number(d[0]) > 2) d = '0' + d;
+    d = d.slice(0, 4);
+    return d.length > 2 ? d.slice(0, 2) + ':' + d.slice(2) : d;
+  };
+  const clean = (k, v) => {
+    if (k === 'start' || k === 'end') return formatTime(v);
+    if (k === 'kg') return v.replace(/[^\d.]/g, '').replace(/^\./, '').replace(/(\..*)\./g, '$1');
+    return v.replace(/\D/g, '');
+  };
+
+  const rows = [0, 1].map((i) => {
+    const el = $('rowTpl').content.firstElementChild.cloneNode(true);
+    el.querySelector('h2').textContent = ['첫 번째 줄', '두 번째 줄'][i];
+    const keys = ROW_KEYS[i];
+    // 이 줄에 없는 칸(두 번째 줄의 종료·수량·중량)과 ~ 표시는 화면에서 뺀다
+    KEYS.filter((k) => !keys.includes(k)).forEach((k) => el.querySelector('[data-k="' + k + '"]').closest('.f').remove());
+    if (!keys.includes('end')) el.querySelector('.tilde').remove();
+    const inputs = {};
+    keys.forEach((k) => {
+      inputs[k] = el.querySelector('[data-k="' + k + '"]');
+      inputs[k].id = k + (i + 1);
+    });
+    $('rows').appendChild(el);
+    // 첫 번째 줄: 전체복사 + 내용복사(제목 줄 제외), 두 번째 줄: 시작 칸 옞의 작은 복사 버튼
+    if (!keys.includes('end')) el.querySelector('.fields').classList.add('short');
+    const buttons = (i === 0
+      ? [{label: '전체복사', contentOnly: false}, {label: '내용복사', contentOnly: true}]
+      : [{label: '복사', contentOnly: false, mini: true, done: '✓'}]
+    ).map((b) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'copy' + (b.contentOnly ? ' sub' : '') + (b.mini ? ' mini' : '');
+      btn.textContent = b.label;
+      if (b.mini) btn.setAttribute('aria-label', '두 번째 줄 복사');
+      el.querySelector(b.mini ? '.fields' : '.actions').appendChild(btn);
+      return {...b, el: btn};
+    });
+    if (!el.querySelector('.actions').children.length) el.querySelector('.actions').remove();
+    return {keys, inputs, preview: el.querySelector('.preview'), msg: el.querySelector('.msg'), buttons, action: ['진입', '배출'][i], timer: 0};
+  });
+  const allInputs = rows.flatMap((r) => r.keys.map((k) => r.inputs[k]));
+
+  // 복사 내용(첫 번째 줄 3줄, 두 번째 줄 2줄). [값, 비었을 때 미리보기 표시]
+  function compose(row) {
+    const v = {};
+    row.keys.forEach((k) => { v[k] = row.inputs[k].value.replace(/\.$/, ''); });
+    const line = lineEl.value, gap = GAP[cycleEl.value];
+    const start = isTime(v.start) ? v.start : '';
+    const end = isTime(v.end) ? v.end : '';
+    const nextNo = v.no ? String(Number(v.no) + 1).padStart(v.no.length, '0') : '';
+    const nextTime = end && gap ? addMinutes(end, gap) : '';
+    const head = ['1차소성 ', [line && line + '라인', '○라인'], ' ' + row.action];
+    // 종료·수량·중량 칸이 없는 줄은 번호와 시작 시간까지만 나오고, 그 뒤의 값과 계산 줄은 없다
+    if (!row.keys.includes('end')) return [head, [[v.no, '000'], ' ', [start, '00:00']]];
+    return [
+      head,
+      [[v.no, '000'], ' ', [start, '00:00'], '~', [end, '00:00'], ' ', [v.ea, '000'], 'ea ', [v.kg, '0000'], 'kg'],
+      [[nextNo, '000'], ' ', [nextTime, '00:00'], '~'],
+    ];
+  }
+  const toText = (lines) => lines.map((l) => l.map((p) => typeof p === 'string' ? p : p[0]).join('')).join('\n');
+
+  function draw(row) {
+    const nodes = [];
+    compose(row).forEach((parts, n) => {
+      const wrap = document.createElement('span');
+      if (n === 2) wrap.className = 'next';
+      parts.forEach((p) => {
+        if (typeof p === 'string') return wrap.append(p);
+        if (p[0]) return wrap.append(p[0]);
+        const ph = document.createElement('span');
+        ph.className = 'ph';
+        ph.textContent = p[1];
+        wrap.append(ph);
+      });
+      if (n) nodes.push('\n');
+      nodes.push(wrap);
+    });
+    row.preview.replaceChildren(...nodes);
+  }
+
+  const snapshot = () => ({
+    line: lineEl.value,
+    cycle: cycleEl.value,
+    rows: rows.map((r) => Object.fromEntries(r.keys.map((k) => [k, r.inputs[k].value]))),
+  });
+  const save = () => { try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch (e) {} };
+
+  function refresh() {
+    $('gap').textContent = GAP[cycleEl.value] ? '+' + GAP[cycleEl.value] + '분' : '';
+    rows.forEach(draw);
+  }
+  function clearMessages() {
+    rows.forEach((r) => {
+      r.msg.hidden = true;
+      r.buttons.forEach((b) => {
+        b.el.textContent = b.label;
+        b.el.classList.remove('done');
+      });
+      clearTimeout(r.timer);
+    });
+    [lineEl, cycleEl].forEach((s) => s.parentElement.classList.remove('bad'));
+  }
+  function apply(state) {
+    lineEl.value = state.line || '';
+    cycleEl.value = state.cycle || '';
+    if (!lineEl.value) lineEl.selectedIndex = 0;
+    if (!cycleEl.value) cycleEl.selectedIndex = 0;
+    rows.forEach((r, i) => r.keys.forEach((k) => {
+      const input = r.inputs[k];
+      input.value = clean(k, String(state.rows?.[i]?.[k] ?? ''));
+      input.removeAttribute('aria-invalid');
+    }));
+    clearMessages();
+    refresh();
+  }
+  function changed() {
+    toast.hidden = true;
+    clearMessages();
+    refresh();
+    save();
+  }
+
+  [lineEl, cycleEl].forEach((s) => s.addEventListener('change', changed));
+
+  rows.forEach((row) => row.keys.forEach((k) => {
+    const input = row.inputs[k];
+    const timeField = k === 'start' || k === 'end';
+    const focusNext = () => {
+      const next = allInputs[allInputs.indexOf(input) + 1];
+      if (next && k !== 'kg') next.focus(); else input.blur();
+    };
+    input.addEventListener('focus', () => requestAnimationFrame(() => {
+      if (document.activeElement === input) input.select();
+    }));
+    input.addEventListener('input', (e) => {
+      const typing = !e.inputType || e.inputType.startsWith('insert');
+      input.value = clean(k, input.value);
+      if (timeField && input.value.length === 5 && !isTime(input.value)) input.setAttribute('aria-invalid', 'true');
+      else input.removeAttribute('aria-invalid');
+      changed();
+      const filled = (k === 'no' || k === 'ea') && input.value.length === 3;
+      if (typing && (filled || (timeField && isTime(input.value)))) focusNext();
+    });
+    input.addEventListener('blur', () => {
+      if (!timeField || !input.value) return;
+      if (isTime(input.value)) input.removeAttribute('aria-invalid');
+      else input.setAttribute('aria-invalid', 'true');
+      refresh();
+      save();
+    });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); focusNext(); }
+    });
+  }));
+
+  function firstProblem(row, contentOnly) {
+    if (!contentOnly && !lineEl.value) return [lineEl, '위에서 라인을 선택해 주세요.'];
+    if (row.keys.includes('end') && !cycleEl.value) return [cycleEl, '위에서 주기를 선택해 주세요.'];
+    const names = {no: '번호를', start: '시작 시간을', end: '종료 시간을', ea: '수량(ea)을', kg: '중량(kg)을'};
+    for (const k of row.keys) {
+      const input = row.inputs[k], v = input.value;
+      if (!v) return [input, names[k] + ' 입력해 주세요.'];
+      if ((k === 'start' || k === 'end') && !isTime(v)) return [input, names[k] + ' 00:00~23:59 사이로 입력해 주세요.'];
+    }
+    return null;
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {}
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.readOnly = true;
+    ta.style.cssText = 'position:fixed;top:0;left:0;opacity:0;font-size:16px';
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) {}
+    ta.remove();
+    return ok;
+  }
+
+  rows.forEach((row) => row.buttons.forEach(({el: btn, contentOnly, done}) => btn.addEventListener('click', async () => {
+    clearMessages();
+    toast.hidden = true;
+    const problem = firstProblem(row, contentOnly);
+    if (problem) {
+      const [el, text] = problem;
+      row.msg.textContent = text;
+      row.msg.hidden = false;
+      if (el.tagName === 'SELECT') el.parentElement.classList.add('bad');
+      else el.setAttribute('aria-invalid', 'true');
+      el.focus();
+      return;
+    }
+    const lines = compose(row);
+    if (await copyText(toText(contentOnly ? lines.slice(1) : lines))) {
+      btn.textContent = done || '복사했어요 ✓';
+      btn.classList.add('done');
+      row.timer = setTimeout(clearMessages, 1800);
+    } else {
+      const range = document.createRange();
+      range.selectNodeContents(row.preview);
+      if (contentOnly) range.setStart(row.preview, 2);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+      row.msg.textContent = '자동 복사가 막혔어요. 선택된 글자를 길게 눌러 복사해 주세요.';
+      row.msg.hidden = false;
+    }
+  })));
+
+  let backup = null, toastTimer = 0;
+  $('reset').addEventListener('click', () => {
+    document.activeElement?.blur?.();
+    const now = snapshot();
+    const hasData = now.line || now.cycle || now.rows.some((r) => KEYS.some((k) => r[k]));
+    apply({rows: []});
+    save();
+    if (!hasData) return;
+    backup = now;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, 6000);
+  });
+  $('undo').addEventListener('click', () => {
+    if (backup) { apply(backup); save(); }
+    toast.hidden = true;
+  });
+
+  let saved = null;
+  try { saved = JSON.parse(localStorage.getItem(STORE)); } catch (e) {}
+  apply(saved || {rows: []});
+})();
+</script>
+</body>
+</html>
