@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>:root{color-scheme:light;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}body{margin:0}[hidden]{display:none!important}</style>
-<title>1차소성 진입 복사</title>
+<title>모니터링 양식</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans+KR:wght@400;500;700&display=swap">
 <style>
@@ -173,7 +173,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 
   const rows = [0, 1].map((i) => {
     const el = $('rowTpl').content.firstElementChild.cloneNode(true);
-    el.querySelector('h2').textContent = ['첫 번째 줄', '두 번째 줄'][i];
+    el.querySelector('h2').textContent = ['진입', '배출'][i];
     const keys = ROW_KEYS[i];
     // 이 줄에 없는 칸(두 번째 줄의 종료·수량·중량)과 ~ 표시는 화면에서 뺀다
     KEYS.filter((k) => !keys.includes(k)).forEach((k) => el.querySelector('[data-k="' + k + '"]').closest('.f').remove());
