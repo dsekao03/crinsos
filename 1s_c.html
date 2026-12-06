@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>랜덤 계산</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --text: #1d2330;
+    --muted: #8a93a5;
+    --line: #e3e6ec;
+    --accent: #2f6fed;
+    --result: #0f9d6b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #15181f;
+      --card: #1f242e;
+      --text: #eef1f6;
+      --muted: #7d879a;
+      --line: #2e3542;
+      --accent: #5b92ff;
+      --result: #3fd39a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 24px 16px 40px;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+    display: flex;
+    justify-content: center;
+  }
+  main { width: 100%; max-width: 560px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .col-head {
+    text-align: center;
+    padding: 0 2px 4px;
+  }
+  .col-head b { display: block; font-size: 14px; }
+  .col-head span {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .cell {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 16px 4px;
+    text-align: center;
+    font-size: clamp(18px, 5.2vw, 26px);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .cell .fixed,
+  .cell .var { color: var(--text); font-weight: 700; }
+  button {
+    display: block;
+    width: 100%;
+    margin-top: 20px;
+    padding: 16px;
+    border: 0;
+    border-radius: 12px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 18px;
+    font-weight: 700;
+    font-family: inherit;
+    cursor: pointer;
+  }
+  button:active { transform: scale(0.98); }
+</style>
+</head>
+<body>
+<main>
+  <div class="grid" id="grid">
+    <div class="col-head"><b>1번째</b><span>6.203 ~ 6.279</span></div>
+    <div class="col-head"><b>2번째</b><span>10.201 ~ 10.297</span></div>
+    <div class="col-head"><b>3번째 (결과)</b><span>4.005 ~ 4.087</span></div>
+  </div>
+  <button id="random" type="button">랜덤</button>
+</main>
+
+<script>
+// ===== 설정: 값은 소수점 3자리를 정수(×1000)로 다룸 (부동소수점 오차 방지) =====
+// logic-start
+const ROWS = 4;
+const RANGE = {
+  a: [6203, 6279],    // 1번째 칸 6.203 ~ 6.279
+  b: [10201, 10297],  // 2번째 칸 10.201 ~ 10.297
+  c: [4005, 4087]     // 3번째 칸(결과) 4.005 ~ 4.087
+};
+
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+// 1번째(a)를 뽑고, 2번째(b)는 b - a 가 결과 범위에 들어오는 값만 뽑는다
+function makeRow() {
+  const a = randInt(RANGE.a[0], RANGE.a[1]);
+  const bMin = Math.max(RANGE.b[0], a + RANGE.c[0]);
+  const bMax = Math.min(RANGE.b[1], a + RANGE.c[1]);
+  const b = randInt(bMin, bMax);
+  return { a: a, b: b, c: b - a };
+}
+// logic-end
+
+function fmt(n) {
+  return Math.floor(n / 1000) + '.' + String(n % 1000).padStart(3, '0');
+}
+
+// 고정 부분(6.2 / 10.2 / 4.0)은 흐리게, 바뀌는 두 자리는 진하게
+function cellHTML(n, fixedLen, extraClass) {
+  const s = fmt(n);
+  return '<div class="cell ' + (extraClass || '') + '">' +
+    '<span class="fixed">' + s.slice(0, fixedLen) + '</span>' +
+    '<span class="var">' + s.slice(fixedLen) + '</span></div>';
+}
+
+function render() {
+  const grid = document.getElementById('grid');
+  grid.querySelectorAll('.cell').forEach(function (el) { el.remove(); });
+  for (let i = 0; i < ROWS; i++) {
+    const r = makeRow();
+    grid.insertAdjacentHTML('beforeend',
+      cellHTML(r.a, 3) + cellHTML(r.b, 4) + cellHTML(r.c, 3, 'result'));
+  }
+}
+
+document.getElementById('random').addEventListener('click', render);
+render();
+</script>
+</body>
+</html>
