@@ -674,13 +674,13 @@ dialog p.field-error{margin:10px 0 0;color:var(--err);font-size:14px;font-weight
   function shareText() {
     var c = calculate();
     var lines = [
-      (state.line ? state.line + '라인' : '라인 미선택') + ' 시간표',
+      (state.line ? state.line + '라인' : '라인 미선택') + ' 배출 시간',
       ''
     ];
     var count = 0;
     for (var i = 1; i < ROWS; i++) {                 // 첫 줄(회색·빨강)은 공유하지 않고 둘째 줄부터
       if (c[i].left === null && c[i].right === null) continue;
-      lines.push((state.green[i] || '-') + '   ' + fmt(c[i].left) + ' → ' + fmt(c[i].right));
+      lines.push((state.green[i] || '-') + '   ' + fmt(c[i].left) + '~' + fmt(c[i].right));
       count++;
     }
     if (!count) lines.push('둘째 줄부터 계산된 시간이 없습니다.');
