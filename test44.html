@@ -193,8 +193,13 @@ textarea.yd-text{height:clamp(130px, 26vh, 200px);resize:none;overflow-y:auto;pa
 dialog p.input-msg{display:flex;align-items:center;justify-content:center;min-height:50px;margin:6px 0;font-size:14px;line-height:1.5}
 dialog p.input-msg[data-tone="ok"]{color:var(--ok);font-weight:600}
 dialog p.input-msg[data-tone="err"]{color:var(--err);font-weight:600}
-.input-buttons{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px 10px}
-.input-buttons .btn{min-height:50px}
+/* 6칸 격자: 윗줄 자동 적용·적용·검토(각 2칸), 가운데 번호 칸(4칸)+닫기(2칸), 아랫줄 주간·야간(각 3칸) */
+.input-buttons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.input-buttons .btn{grid-column:span 2;min-height:50px;padding:0 4px}
+.input-buttons #start-no{grid-column:span 4}
+.input-buttons #day-btn,.input-buttons #night-btn{grid-column:span 3}
+.btn.auto{background:#17724a;color:#fff}
+.btn.auto:hover{background:#1a8556}
 #start-no{width:100%;min-width:0;height:50px;margin:0;padding:0 6px;border:2px solid var(--green-line);border-radius:var(--radius);background:var(--green-bg);color:var(--green-ink);font-family:var(--num), var(--font);font-size:25px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
 #start-no::placeholder{color:currentColor;opacity:.6;font-family:var(--font);font-size:16px;font-weight:600}
 textarea.yd-text:focus,#start-no:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
@@ -332,6 +337,7 @@ dialog p.review-note:empty{display:none}
   </div>
   <p class="input-msg" id="input-msg" role="status"></p>
   <div class="input-buttons">
+    <button type="button" class="btn auto" id="auto-btn">자동 적용</button>
     <button type="button" class="btn" id="extract-btn">적용</button>
     <button type="button" class="btn plain" id="review-btn">검토</button>
     <input id="start-no" type="text" inputmode="numeric" autocomplete="off" maxlength="3" enterkeyhint="done" placeholder="시작 번호" aria-label="시작 번호(세 자리)">
@@ -805,32 +811,37 @@ dialog p.review-note:empty{display:none}
     return (h <= 23 && m <= 59) ? h * 60 + m : null;
   }
 
-  function parseEntries(text, line) {
-    var found = [], bad = [];
-    var cur = { line: null, kiln: null, enter: false }, done = false;
+  /* want: '진입'(기본) 또는 '배출' — 어느 제목 아래의 줄을 읽을지.
+     found = 끝 시간까지 적힌 줄, opens = "082 18:54~" 처럼 시작 시간만 적힌 줄(prev: 같은 제목 안에서 바로 앞 번호) */
+  function parseEntries(text, line, want) {
+    want = want || '진입';
+    var found = [], bad = [], opens = [], prevNo = null;
+    var cur = { line: null, kiln: null, mode: null }, done = false;
     function readTitle(str) {
       var k = str.replace(/\s+/g, '').toUpperCase();
       var names = k.match(/[A-D](?=라인)/g);
       var kiln = k.match(/(\d)차?소성/);
       if (names) {
         var next = names.indexOf(line) >= 0 ? line : names[names.length - 1];
-        if (next !== cur.line) done = false;
+        if (next !== cur.line) { done = false; prevNo = null; }
         cur.line = next;
       }
-      if (kiln) { cur.kiln = kiln[1]; done = false; }
-      if (k.indexOf('진입') >= 0) cur.enter = true;
-      else if (k.indexOf('배출') >= 0 && (names || kiln || k.length <= 8)) cur.enter = false;
+      if (kiln) { cur.kiln = kiln[1]; done = false; prevNo = null; }
+      if (k.indexOf('진입') >= 0) cur.mode = '진입';
+      else if (k.indexOf('배출') >= 0 && (names || kiln || k.length <= 8)) cur.mode = '배출';
     }
     text.split(/\r\n|\r|\n/).forEach(function (row) {
       var s = row.replace(/[～∼〜]/g, '~').replace(/：/g, ':');
       var m = ENTRY.exec(s);
       readTitle(m ? s.slice(0, m.index) : s);
-      if (!m || done || cur.line !== line || cur.kiln !== '1' || !cur.enter) return;
-      if (m[5] === undefined) { done = true; return; }          // 시작 시간만 있는 줄
+      if (!m || done || cur.line !== line || cur.kiln !== '1' || cur.mode !== want) return;
+      if (m[5] === undefined) { opens.push({ no: m[2], prev: prevNo }); done = true; return; }   // 시작 시간만 있는 줄
       var t = toTime(m[5], m[6]);
-      if (t === null) bad.push(row.trim()); else found.push({ no: m[2], time: t });
+      if (t === null) { bad.push(row.trim()); return; }
+      found.push({ no: m[2], time: t });
+      prevNo = m[2];
     });
-    return { found: found, bad: bad };
+    return { found: found, bad: bad, opens: opens };
   }
 
   /* Y 다음 D 순서로 누적. 같은 번호가 또 나오면 자리는 그대로 두고 나중 시간으로 바꿈 */
@@ -857,14 +868,16 @@ dialog p.review-note:empty{display:none}
     $('input-msg').dataset.tone = tone || '';
   }
 
-  function applyEntries() {
+  /* auto: 자동 적용에서 부른 경우 { open: 시작 시간만 적힌 번호, guessed: 앞 줄이 없어 1을 뺀 번호인지 } */
+  function applyEntries(auto) {
     if (!state.line) { inputMsg(NO_LINE, 'err'); return; }
     var r = collect();
     if (!r.list.length) { inputMsg('Y·D에서 ' + state.line + '라인 1차소성 진입 내용을 찾지 못했어요.', 'err'); return; }
     if (state.startNo === '') { inputMsg(r.list.length + '건을 찾았어요. 아래 칸에 시작 번호를 넣고 적용을 눌러 주세요.', 'err'); return; }
     var no = pad(Number(state.startNo), 3), from = -1;
+    var lead = auto ? '배출 ' + auto.open + '번 앞의 ' + no + '번' + (auto.guessed ? '(앞 줄이 없어 1을 뺀 번호)' : '') : no + '번';
     r.list.forEach(function (e, i) { if (e.no === no) from = i; });
-    if (from < 0) { inputMsg(no + '번은 찾은 내용에 없어요. 검토에서 번호를 확인해 주세요.', 'err'); return; }
+    if (from < 0) { inputMsg(lead + (auto ? '이 Y·D의 진입 내용에 없어요. 검토에서 번호를 확인해 주세요.' : '은 찾은 내용에 없어요. 검토에서 번호를 확인해 주세요.'), 'err'); return; }
 
     var part = r.list.slice(from, from + ROWS), last = part.length - 1;
     for (var i = 0; i < ROWS; i++) {
@@ -878,10 +891,27 @@ dialog p.review-note:empty{display:none}
     update();
 
     var rest = r.list.length - from - part.length;
-    inputMsg(no + '번부터 ' + part.length + '건을 시간표에 넣었어요.' +
+    inputMsg(lead + '부터 ' + part.length + '건을 시간표에 넣었어요.' +
       (rest > 0 ? ' 10줄을 넘는 ' + rest + '건은 빠졌어요.' : '') +
       (state.discharge === null ? ' 배출을 설정하면 시간이 더해져요.' : '') +
       (r.changed.length || r.bad.length ? ' 검토에서 확인할 항목이 있어요.' : ''), 'ok');
+  }
+
+  /* 자동 적용: D 글의 '선택 라인 + 1차소성 + 배출' 아래에서 "082 18:54~" 처럼 시작 시간만 적힌 번호를 찾고,
+     그 앞 번호를 시작 번호 칸(초록)에 넣은 뒤 적용과 똑같이 시간표를 채움. 여러 개면 글에서 가장 뒤에 나온 것 */
+  function autoApply() {
+    if (!state.line) { inputMsg(NO_LINE, 'err'); return; }
+    if (state.textD.trim() === '') { inputMsg('D 칸에 배출 내용을 붙여 넣어 주세요.', 'err'); return; }
+    var opens = parseEntries(state.textD, state.line, '배출').opens;
+    if (!opens.length) {
+      inputMsg('D에서 ' + state.line + '라인 1차소성 배출의 시작 시간만 적힌 줄(예: 082 18:54~)을 찾지 못했어요.', 'err');
+      return;
+    }
+    var open = opens[opens.length - 1], guessed = open.prev === null;
+    var no = guessed ? pad((Number(open.no) + 999) % 1000, 3) : open.prev;
+    state.startNo = $('start-no').value = no;
+    save();
+    applyEntries({ open: open.no, guessed: guessed });
   }
 
   /* 주간·야간: 두 번째 줄 종료 시간부터 따져서 마감 시각이거나 넘는 첫 줄을 찾고,
@@ -961,7 +991,8 @@ dialog p.review-note:empty{display:none}
   $('start-no').addEventListener('keydown', function (e) {
     if (e.key === 'Enter') { e.preventDefault(); this.blur(); applyEntries(); }
   });
-  $('extract-btn').addEventListener('click', applyEntries);
+  $('extract-btn').addEventListener('click', function () { applyEntries(); });
+  $('auto-btn').addEventListener('click', autoApply);
   $('review-btn').addEventListener('click', openReview);
 
   document.querySelectorAll('dialog').forEach(function (d) {
