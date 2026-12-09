@@ -187,21 +187,27 @@ dialog p.field-error{margin:10px 0 0;color:var(--err);font-size:14px;font-weight
 /* ---------- 입력창(Y·D) / 검토창 ---------- */
 dialog h2:focus{outline:0}
 .yd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
-.yd label{font-size:20px;font-weight:700;text-align:center}
+.yd label{align-self:center;font-size:20px;font-weight:700;line-height:1.2;text-align:center}
+.yd-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:10px}   /* D는 가운데, 화살표는 그 왼쪽 */
+.yd-head label{align-self:auto}
+.arrow{justify-self:end;display:flex;align-items:center;justify-content:center;width:42px;height:34px;margin:0;padding:0;border:1px solid var(--hair);border-radius:10px;background:var(--soft);color:var(--ink)}
+.arrow:hover{border-color:var(--blue)}
+.arrow svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 textarea.yd-text{height:clamp(130px, 26vh, 200px);resize:none;overflow-y:auto;padding:10px;border-radius:12px;font-size:14px;line-height:1.5}
 @media (pointer:coarse){ textarea.yd-text{font-size:16px} }   /* 아이폰은 16px보다 작으면 화면이 확대됨 */
 dialog p.input-msg{display:flex;align-items:center;justify-content:center;min-height:50px;margin:6px 0;font-size:14px;line-height:1.5}
 dialog p.input-msg[data-tone="ok"]{color:var(--ok);font-weight:600}
 dialog p.input-msg[data-tone="err"]{color:var(--err);font-weight:600}
-/* 6칸 격자: 윗줄 자동 적용·적용·검토(각 2칸), 가운데 번호 칸(4칸)+닫기(2칸), 아랫줄 주간·야간(각 3칸) */
+/* 6칸 격자: 윗줄 자동 적용·적용·내용 삭제, 가운데 번호 칸·검토·닫기(각 2칸씩 같은 폭), 아랫줄 주간·야간(각 3칸) */
 .input-buttons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .input-buttons .btn{grid-column:span 2;min-height:50px;padding:0 4px}
-.input-buttons #start-no{grid-column:span 4}
+.input-buttons #start-no{grid-column:span 2}
 .input-buttons #day-btn,.input-buttons #night-btn{grid-column:span 3}
 .btn.auto{background:#17724a;color:#fff}
 .btn.auto:hover{background:#1a8556}
-#start-no{width:100%;min-width:0;height:50px;margin:0;padding:0 6px;border:2px solid var(--green-line);border-radius:var(--radius);background:var(--green-bg);color:var(--green-ink);font-family:var(--num), var(--font);font-size:25px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
-#start-no::placeholder{color:currentColor;opacity:.6;font-family:var(--font);font-size:16px;font-weight:600}
+#start-no{width:100%;min-width:0;height:50px;margin:0;padding:0 3px;border:2px solid var(--green-line);border-radius:var(--radius);background:var(--green-bg);color:var(--green-ink);font-family:var(--num), var(--font);font-size:25px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+#start-no::placeholder{color:currentColor;opacity:.6;font-family:var(--font);font-size:15px;font-weight:600}
+#start-no:placeholder-shown{font-family:var(--font);font-size:15px;font-weight:600}   /* 숫자 크기(25px) 기준선에 걸려 안내 글씨가 아래로 처지지 않게: 비어 있을 땐 줄 높이를 안내 글씨에 맞춤 */
 textarea.yd-text:focus,#start-no:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
 .btn small{margin-left:5px;font-size:13px;font-weight:500;opacity:.8}
 .btn.day{background:var(--orange-bg);color:var(--orange-ink)}
@@ -331,7 +337,12 @@ dialog p.review-note:empty{display:none}
   <h2 id="input-title" tabindex="-1" autofocus>입력</h2>
   <div class="yd">
     <label for="y-text">Y</label>
-    <label for="d-text">D</label>
+    <div class="yd-head">
+      <button type="button" class="arrow" id="d-to-y" aria-label="D 내용을 Y로 옮기기" title="D 내용을 Y로 옮기기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <label for="d-text">D</label>
+    </div>
     <textarea class="yd-text" id="y-text" spellcheck="false" autocomplete="off" placeholder="붙여넣기"></textarea>
     <textarea class="yd-text" id="d-text" spellcheck="false" autocomplete="off" placeholder="붙여넣기"></textarea>
   </div>
@@ -339,8 +350,9 @@ dialog p.review-note:empty{display:none}
   <div class="input-buttons">
     <button type="button" class="btn auto" id="auto-btn">자동 적용</button>
     <button type="button" class="btn" id="extract-btn">적용</button>
-    <button type="button" class="btn plain" id="review-btn">검토</button>
+    <button type="button" class="btn danger" id="clear-btn">내용 삭제</button>
     <input id="start-no" type="text" inputmode="numeric" autocomplete="off" maxlength="3" enterkeyhint="done" placeholder="시작 번호" aria-label="시작 번호(세 자리)">
+    <button type="button" class="btn plain" id="review-btn">검토</button>
     <button type="button" class="btn plain" data-close>닫기</button>
     <button type="button" class="btn day" id="day-btn">주간<small>20:00</small></button>
     <button type="button" class="btn night" id="night-btn">야간<small>08:00</small></button>
@@ -993,6 +1005,27 @@ dialog p.review-note:empty{display:none}
   });
   $('extract-btn').addEventListener('click', function () { applyEntries(); });
   $('auto-btn').addEventListener('click', autoApply);
+
+  /* 내용 삭제: Y·D 글만 지움 (시간표·시작 번호는 그대로) */
+  $('clear-btn').addEventListener('click', function () {
+    if (state.textY === '' && state.textD === '') { inputMsg('지울 내용이 없어요.', ''); return; }
+    state.textY = state.textD = '';
+    $('y-text').value = $('d-text').value = '';
+    save();
+    inputMsg('Y·D 내용을 모두 지웠어요.', 'ok');
+  });
+  /* D 옆 화살표: Y를 지우고 D 내용을 그대로 Y에 옮긴 다음, D는 비움 */
+  $('d-to-y').addEventListener('click', function () {
+    if (state.textD.trim() === '') { inputMsg('D가 비어 있어서 Y를 그대로 뒀어요.', 'err'); return; }
+    state.textY = state.textD;
+    state.textD = '';
+    $('y-text').value = state.textY;
+    $('d-text').value = '';
+    $('y-text').scrollTop = 0;
+    $('d-text').scrollTop = 0;
+    save();
+    inputMsg('D 내용을 Y로 옮기고 D는 비웠어요.', 'ok');
+  });
   $('review-btn').addEventListener('click', openReview);
 
   document.querySelectorAll('dialog').forEach(function (d) {
