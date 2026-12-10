@@ -784,11 +784,12 @@ dialog p.review-note:empty{display:none}
       return { value: Number(k), label: k, note: '+' + CYCLE_ADD[k] + '분' };
     }), state.cycle, function (v) { state.cycle = v; });
   });
-  $('line-btn').addEventListener('click', function () {
+  function pickLine(then) {
     openPicker('라인 선택', 'lineSel', LINES.map(function (l) {
       return { value: l, label: l + '라인' };
-    }), state.line, chooseLine);
-  });
+    }), state.line, then);
+  }
+  $('line-btn').addEventListener('click', function () { pickLine(chooseLine); });
   /* 라인을 누를 때만 주기 설정의 시간을 배출에 넣고 바로 적용. 시간이 비어 있는 라인은 배출을 그대로 둠 */
   function chooseLine(l) {
     state.line = l;
@@ -994,11 +995,9 @@ dialog p.review-note:empty{display:none}
       (r.changed.length || r.bad.length ? ' 검토에서 확인할 항목이 있어요.' : ''), 'ok');
   }
 
-  /* 자동 적용: D 글의 '선택 라인 + 1차소성 + 배출' 아래에서 "082 18:54~" 처럼 시작 시간만 적힌 번호를 찾고,
+  /* 자동 적용: 라인을 먼저 고르면 첫 화면에 그 라인을 적용한 뒤, D 글의 '선택 라인 + 1차소성 + 배출' 아래에서 "082 18:54~" 처럼 시작 시간만 적힌 번호를 찾고,
      그 앞 번호를 시작 번호 칸(초록)에 넣은 뒤 적용과 똑같이 시간표를 채움. 여러 개면 글에서 가장 뒤에 나온 것 */
   function autoApply() {
-    if (!state.line) { inputMsg(NO_LINE, 'err'); return; }
-    if (state.textD.trim() === '') { inputMsg('D 칸에 배출 내용을 붙여 넣어 주세요.', 'err'); return; }
     var opens = parseEntries(state.textD, state.line, '배출').opens;
     if (!opens.length) {
       inputMsg('D에서 ' + state.line + '라인 1차소성 배출의 시작 시간만 적힌 줄(예: 082 18:54~)을 찾지 못했어요.', 'err');
@@ -1076,7 +1075,7 @@ dialog p.review-note:empty{display:none}
     $('y-text').value = state.textY;
     $('d-text').value = state.textD;
     $('start-no').value = state.startNo;
-    inputMsg(state.line ? state.line + '라인 1차소성 진입 내용을 찾아요.' : NO_LINE, state.line ? '' : 'err');
+    inputMsg(state.line ? state.line + '라인 1차소성 진입 내용을 찾아요.' : '자동 적용을 누르면 라인을 고를 수 있어요.');
     $('input-dialog').showModal();
   });
   $('y-text').addEventListener('input', function () { state.textY = this.value; save(); });
@@ -1089,7 +1088,11 @@ dialog p.review-note:empty{display:none}
     if (e.key === 'Enter') { e.preventDefault(); this.blur(); applyEntries(); }
   });
   $('extract-btn').addEventListener('click', function () { applyEntries(); });
-  $('auto-btn').addEventListener('click', autoApply);
+  $('auto-btn').addEventListener('click', function () {
+    if (state.textD.trim() === '') { inputMsg('D 칸에 배출 내용을 붙여 넣어 주세요.', 'err'); return; }
+    inputMsg('');                                            // 앞서 띄운 안내는 지움
+    pickLine(function (l) { chooseLine(l); autoApply(); });   // 창을 닫으면 아무것도 바뀌지 않음
+  });
 
   /* 내용 삭제: Y·D 글만 지움 (시간표·시작 번호는 그대로) */
   $('clear-btn').addEventListener('click', function () {
