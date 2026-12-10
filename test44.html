@@ -88,7 +88,8 @@ button:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .label{font-size:17px;font-weight:600;white-space:nowrap;color:var(--panel-muted)}
 .label.second{padding-left:4px}
 .head{grid-column:2 / 4}
-/* 공유는 왼쪽에 크게, 초기화·입력은 오른쪽에 위아래로 같은 크기 */
+.label:not(.second){grid-column:1}   /* 배출 칸 오른쪽을 비워 두고 주기는 다음 줄에서 시작 */
+/* 왼쪽은 배출(주기 설정)·공유, 오른쪽은 초기화·입력. 네 버튼 모두 같은 크기 */
 .actions{display:grid;grid-template-columns:84px 84px;grid-template-rows:1fr 1fr;gap:10px;padding-left:22px;border-left:1px solid var(--tool-line)}
 
 .btn{min-height:var(--cell-h);padding:0 16px;border:0;border-radius:var(--radius);background:var(--blue);color:#fff;font-size:16px;font-weight:600;white-space:nowrap}
@@ -97,14 +98,16 @@ button:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
 .btn.plain:hover{filter:brightness(.96)}
 .btn.danger{background:var(--red-bg);color:var(--red-ink)}
 .btn.danger:hover{filter:brightness(1.08)}
-.apply.pending{box-shadow:0 0 0 3px var(--orange-bg);animation:pulse 1.1s ease-in-out 3}
-@keyframes pulse{50%{box-shadow:0 0 0 7px rgba(255,178,36,.25)}}
 
 .tool{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:0 4px;border:1px solid var(--tool-line);border-radius:14px;background:var(--tool);color:var(--panel-ink);font-size:14px;font-weight:600;white-space:nowrap}
 .tool:hover{background:var(--tool-hover)}
 .tool svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-#share-btn{grid-row:1 / 3;flex-direction:column;gap:8px}
-#share-btn svg{width:22px;height:22px}
+.tool span{transform:translateY(-.5px)}   /* 한글은 아래로 처져 보여서 아이콘 중심에 맞춰 올림 */
+#share-btn{grid-area:2 / 1}
+#line-time-btn{grid-area:1 / 1}
+#reset-btn{grid-area:1 / 2}
+#input-btn{grid-area:2 / 2}
+
 
 .pick{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;height:var(--cell-h);padding:0 8px;border:0;border-radius:var(--radius);font-size:18px;font-weight:700;white-space:nowrap}
 .pick::after{content:"";width:7px;height:7px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.75}
@@ -184,6 +187,14 @@ textarea{display:block;width:100%;height:240px;resize:vertical;padding:14px;bord
 #delay-input::placeholder{color:var(--muted);opacity:.45}
 #delay-input:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
 dialog p.field-error{margin:10px 0 0;color:var(--err);font-size:14px;font-weight:500}
+/* ---------- 주기 설정 창(라인별 배출 시간) ---------- */
+.line-times{display:grid;grid-template-columns:auto minmax(0,180px);justify-content:center;align-items:center;gap:10px 18px}
+.line-times .name{font-size:19px;font-weight:700;white-space:nowrap}
+/* ---------- 공유창 라인 선택 ---------- */
+.share-lines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.share-lines .btn{min-height:48px;padding:0 4px}
+.share-lines .btn[aria-pressed="true"]{background:var(--purple-bg);color:var(--purple-ink)}
+.share-lines + .dialog-buttons{margin-top:8px}
 /* ---------- 입력창(Y·D) / 검토창 ---------- */
 dialog h2:focus{outline:0}
 .yd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
@@ -240,6 +251,7 @@ dialog p.review-note:empty{display:none}
   @keyframes sheet-up{from{transform:translateY(40px);opacity:.4}}
   #input-dialog{width:calc(100% - 16px);max-height:calc(100% - 16px);margin:8px auto auto;padding:16px 14px;border-radius:20px}   /* 키보드에 가리지 않게 위쪽에 */
   #input-dialog h2{margin-bottom:10px}
+  #line-time-dialog{width:calc(100% - 16px);max-height:calc(100% - 16px);margin:8px auto auto;border-radius:20px}   /* 키보드에 가리지 않게 위쪽에 */
 }
 @media (max-width:359px){
   .panel{padding:12px}
@@ -267,7 +279,6 @@ dialog p.review-note:empty{display:none}
         <span class="colon" aria-hidden="true"></span>
         <input class="cell" id="d-m" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="분" aria-label="배출 시간(분)">
       </div>
-      <button type="button" class="btn apply" id="apply">설정</button>
 
       <span class="label">주기</span>
       <button type="button" class="pick cycle" id="cycle-btn" aria-haspopup="dialog">선택</button>
@@ -275,6 +286,10 @@ dialog p.review-note:empty{display:none}
       <button type="button" class="pick lineSel" id="line-btn" aria-haspopup="dialog">선택</button>
     </div>
     <div class="actions">
+      <button type="button" class="tool" id="line-time-btn" aria-haspopup="dialog" aria-label="배출 주기 설정" title="주기 설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.200l3 1.800"/></svg>
+        <span>배출</span>
+      </button>
       <button type="button" class="tool" id="share-btn">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.500 8M6 12H5v8h14v-8h-1"/></svg>
         <span>공유</span>
@@ -300,13 +315,23 @@ dialog p.review-note:empty{display:none}
   <div class="dialog-buttons"><button type="button" class="btn plain" data-close>닫기</button></div>
 </dialog>
 
+<dialog id="line-time-dialog" aria-labelledby="line-time-title">
+  <h2 id="line-time-title" tabindex="-1" autofocus>주기 설정</h2>
+  <div class="line-times" id="line-times"></div>
+  <p class="field-error" id="line-time-error" role="alert" hidden></p>
+  <div class="dialog-buttons">
+    <button type="button" class="btn plain" data-close>닫기</button>
+    <button type="button" class="btn danger" id="line-time-reset">초기화</button>
+  </div>
+</dialog>
+
 <dialog id="share-dialog" aria-labelledby="share-title">
   <h2 id="share-title">시간표 공유</h2>
   <textarea id="share-text" readonly aria-label="공유할 내용"></textarea>
+  <div class="share-lines" id="share-lines" role="group" aria-label="공유할 라인"></div>
   <div class="dialog-buttons">
     <button type="button" class="btn plain" data-close>닫기</button>
     <button type="button" class="btn" id="copy-btn">복사하기</button>
-    <button type="button" class="btn" id="send-btn" hidden>보내기</button>
   </div>
 </dialog>
 
@@ -326,7 +351,7 @@ dialog p.review-note:empty{display:none}
 
 <dialog id="reset-dialog" aria-labelledby="reset-title">
   <h2 id="reset-title">모두 지울까요?</h2>
-  <p>배출, 주기, 라인, 시간표, Y·D 입력 내용이 모두 지워집니다.</p>
+  <p>배출, 주기, 라인, 시간표, 라인별 공유 내용, Y·D 입력 내용이 모두 지워집니다. 주기 설정의 라인별 시간은 남아요.</p>
   <div class="dialog-buttons">
     <button type="button" class="btn plain" data-close autofocus>취소</button>
     <button type="button" class="btn danger" id="reset-ok">모두 지우기</button>
@@ -387,8 +412,7 @@ dialog p.review-note:empty{display:none}
 
   function blank() {
     return {
-      draft: null,                       // 배출 칸에 입력한 값
-      discharge: null,                   // '설정'으로 적용한 배출 값
+      discharge: null,                   // 배출 칸에 입력한 값
       cycle: null,
       line: null,
       green: new Array(ROWS).fill(''),
@@ -398,7 +422,10 @@ dialog p.review-note:empty{display:none}
       delay: new Array(ROWS).fill(0),      // 줄마다 지연(분): 해당 줄 종료 시간에 더함
       textY: '',                           // 입력창 Y 글
       textD: '',                           // 입력창 D 글
-      startNo: ''                          // 입력창 시작 번호
+      startNo: '',                         // 입력창 시작 번호
+      shares: { A: null, B: null, C: null, D: null },  // 공유창에 보여 줄 라인별 시간표 글
+      owner: null,                         // 지금 화면의 시간표가 어느 라인 것인지
+      lineTimes: { A: null, B: null, C: null, D: null }  // 주기 설정 창의 라인별 배출 시간 (전체 초기화에서 제외)
     };
   }
 
@@ -426,9 +453,12 @@ dialog p.review-note:empty{display:none}
     try {
       var raw = JSON.parse(localStorage.getItem(KEY));
       if (!raw) return s;
-      ['draft', 'discharge', 'start'].forEach(function (k) { if (isTime(raw[k])) s[k] = raw[k]; });
+      ['discharge', 'start'].forEach(function (k) { if (isTime(raw[k])) s[k] = raw[k]; });
       if (CYCLE_ADD[raw.cycle]) s.cycle = Number(raw.cycle);
       if (LINES.indexOf(raw.line) >= 0) s.line = raw.line;
+      LINES.forEach(function (l) { if (raw.lineTimes && isTime(raw.lineTimes[l])) s.lineTimes[l] = raw.lineTimes[l]; });
+      LINES.forEach(function (l) { if (raw.shares && typeof raw.shares[l] === 'string') s.shares[l] = raw.shares[l]; });
+      if (LINES.indexOf(raw.owner) >= 0) s.owner = raw.owner;
       ['textY', 'textD', 'startNo'].forEach(function (k) { if (typeof raw[k] === 'string') s[k] = raw[k]; });      for (var i = 0; i < ROWS; i++) {
         if (raw.green && typeof raw.green[i] === 'string') s.green[i] = raw.green[i];
         if (raw.entered && isTime(raw.entered[i])) s.entered[i] = raw.entered[i];
@@ -478,6 +508,7 @@ dialog p.review-note:empty{display:none}
   /* ---------- 시:분 한 쌍 ---------- */
   function timePair(box, hEl, mEl, opt) {
     var editing = false, before = '', shown;
+    var warn = opt.warn || toast;
     function show(v) {
       hEl.value = v === null ? '' : pad(Math.floor(v / 60));
       mEl.value = v === null ? '' : pad(v % 60);
@@ -498,7 +529,7 @@ dialog p.review-note:empty{display:none}
       if (h + ':' + m === before) { render(); return; }          // 바꾸지 않았으면 그대로 (두 번 더해지지 않음)
       if (h === '' && m === '') { opt.commit(null); update(); return; }
       var hh = Number(h), mm = Number(m);
-      if (hh > 23 || mm > 59) { toast(RANGE_MSG); render(); return; }
+      if (hh > 23 || mm > 59) { warn(RANGE_MSG); render(); return; }
       opt.commit(hh * 60 + mm); update();
     });
     [hEl, mEl].forEach(function (el) {
@@ -508,15 +539,19 @@ dialog p.review-note:empty{display:none}
         if (v.length > 2) v = (e.data || '').replace(/\D/g, '').slice(-2) || v.slice(0, 2);
         el.value = v;
         if (v.length < 2) return;
-        if (Number(v) > (el === hEl ? 23 : 59)) { toast(RANGE_MSG); el.select(); return; }
-        if (el === hEl) mEl.focus(); else el.blur();             // 두 자리를 넣으면 자동으로 다음 칸
+        if (Number(v) > (el === hEl ? 23 : 59)) { warn(RANGE_MSG); el.select(); return; }
+        if (el !== hEl) { el.blur(); return; }                   // 두 자리를 넣으면 자동으로 다음 칸
+        if (opt.live && mEl.value !== '' && Number(mEl.value) <= 59) {   // 시만 고쳐도 바로 반영
+          opt.commit(Number(v) * 60 + Number(mEl.value)); update();
+          before = hEl.value + ':' + mEl.value;
+        }
+        mEl.focus();
       });
       el.addEventListener('keydown', function (e) {
         if (e.key === 'Enter') {
           e.preventDefault();
           if (el === hEl) { mEl.focus(); return; }
           el.blur();
-          if (opt.onEnter) opt.onEnter();
         } else if (e.key === 'Escape') {
           var parts = before.split(':'); hEl.value = parts[0]; mEl.value = parts[1]; el.blur();
         }
@@ -560,16 +595,16 @@ dialog p.review-note:empty{display:none}
 
   /* 배출 칸 */
   timePair($('d-pair'), $('d-h'), $('d-m'), {
-    editValue: function () { return state.draft; },
-    view: function () { return { value: state.draft }; },
-    commit: function (v) { state.draft = v; },
-    onEnter: applyDischarge
+    live: true,
+    editValue: function () { return state.discharge; },
+    view: function () { return { value: state.discharge }; },
+    commit: function (v) { state.discharge = v; }
   });
   /* 회색 칸 */
   timePair($('start-pair'), $('start-h'), $('start-m'), {
     editValue: function () { return state.start; },
     view: function () { return { value: state.start }; },
-    commit: function (v) { state.start = v; }
+    commit: function (v) { state.start = v; own(); }
   });
   /* 둘째 줄부터 */
   for (var r = 1; r < ROWS; r++) (function (i) {
@@ -580,6 +615,7 @@ dialog p.review-note:empty{display:none}
       commit: function (v) {
         var auto = calculate()[i].auto;
         state.manual[i] = (v === null || v === auto) ? null : { v: v, base: auto };
+        own();
       }
     });
     timePair($('r-' + i), $('r-' + i + '-h'), $('r-' + i + '-m'), {
@@ -589,7 +625,7 @@ dialog p.review-note:empty{display:none}
         var waiting = state.discharge === null && state.entered[i] !== null;
         return { value: waiting ? state.entered[i] : c[i].right, waiting: waiting };
       },
-      commit: function (v) { state.entered[i] = v; },
+      commit: function (v) { state.entered[i] = v; own(); },
       onEdit: function () {
         if (state.entered[i] !== null && state.discharge !== null) {
           $('status').textContent = '수정 중: 처음 입력한 시간이 보여요';
@@ -619,6 +655,7 @@ dialog p.review-note:empty{display:none}
       } else if (/^\d{4,}$/.test(v)) {
         toast('자동 번호는 세 자리(000~999)까지 됩니다.');
       }
+      own();
       update();
     });
   })(g);
@@ -656,6 +693,7 @@ dialog p.review-note:empty{display:none}
     if (v === '') { delayError('분을 숫자로 입력해 주세요 (0~999)'); $('delay-input').focus(); return; }
     var i = delayTarget, n = Number(v);
     state.delay[i] = n;
+    own();
     $('delay-dialog').close();
     update();
     toast(n === 0 ? rowName(i) + ' 지연을 없앴어요' : rowName(i) + ' 종료 시간에 ' + n + '분을 더했어요');
@@ -675,10 +713,7 @@ dialog p.review-note:empty{display:none}
 
   /* ---------- 화면 그리기 ---------- */
   function statusText() {
-    if (state.draft !== state.discharge) return state.draft === null
-      ? '설정을 누르면 배출 시간이 지워져요.'
-      : '설정을 누르면 적용돼요 (배출 ' + fmt(state.draft) + ')';
-    if (state.discharge === null) return '배출 시간을 입력하고 설정을 눌러 주세요.';
+    if (state.discharge === null) return '배출 시간을 입력해 주세요.';
     if (state.cycle === null) return '주기를 선택해 주세요.';
     if (state.start === null) return '회색 칸에 시간과 분을 입력해 주세요.';
     return '배출 ' + fmt(state.discharge) + ', 종료 시간 +' + CYCLE_ADD[state.cycle] + '분 적용';
@@ -701,26 +736,27 @@ dialog p.review-note:empty{display:none}
     $('cycle-btn').classList.toggle('empty', state.cycle === null);
     $('cycle-btn').setAttribute('aria-label', '주기 ' + (state.cycle === null ? '선택' : state.cycle));
     $('line-btn').textContent = state.line === null ? '선택' : state.line + '라인';
-    $('apply').classList.toggle('pending', state.draft !== state.discharge);
     $('status').textContent = statusText();
-    var ready = state.draft === state.discharge && state.discharge !== null && state.cycle !== null && state.start !== null;
+    var ready = state.discharge !== null && state.cycle !== null && state.start !== null;
     $('status').dataset.tone = ready ? 'ok' : 'todo';
   }
-  function update() { calculate(); save(); render(); }
+  function update() { record(); save(); render(); }
+
+  /* ---------- 라인별 시간표 기록 ----------
+     시간표를 입력한 라인이 그 표의 주인(owner). 라인만 바꾼 상태에서는 앞 라인의 표를 새 라인에 기록하지 않음 */
+  function own() { if (state.line) state.owner = state.line; }
+  function record() {
+    var c = calculate(), l = state.line;
+    if (!l || state.owner !== l) return;
+    var filled = c.some(function (row, i) { return i > 0 && (row.left !== null || row.right !== null); });
+    state.shares[l] = filled ? shareText(l) : null;
+  }
 
   /* ---------- 버튼 ---------- */
   function commitFocused() {
     var a = document.activeElement;
     if (a && a.tagName === 'INPUT') a.blur();
   }
-  function applyDischarge() {
-    commitFocused();
-    if (state.draft === null && state.discharge === null) { toast('배출 시간을 먼저 입력해 주세요.'); return; }
-    state.discharge = state.draft;
-    update();
-    toast(state.discharge === null ? '배출 시간을 지웠어요.' : '배출 ' + fmt(state.discharge) + ' 설정 완료');
-  }
-  $('apply').addEventListener('click', applyDischarge);
 
   function openPicker(title, kind, items, current, choose) {
     commitFocused();
@@ -751,15 +787,54 @@ dialog p.review-note:empty{display:none}
   $('line-btn').addEventListener('click', function () {
     openPicker('라인 선택', 'lineSel', LINES.map(function (l) {
       return { value: l, label: l + '라인' };
-    }), state.line, function (v) { state.line = v; });
+    }), state.line, chooseLine);
+  });
+  /* 라인을 누를 때만 주기 설정의 시간을 배출에 넣고 바로 적용. 시간이 비어 있는 라인은 배출을 그대로 둠 */
+  function chooseLine(l) {
+    state.line = l;
+    if (state.owner === null) state.owner = l;        // 라인 없이 먼저 만든 표는 처음 고른 라인 것
+    var t = state.lineTimes[l];
+    if (t === null) return;
+    state.discharge = t;
+    toast(l + '라인 배출 ' + fmt(t) + ' 적용했어요');
+  }
+
+  /* ---------- 주기 설정 창 ---------- */
+  function lineTimeError(msg) { $('line-time-error').textContent = msg || ''; $('line-time-error').hidden = !msg; }
+  $('line-times').innerHTML = LINES.map(function (l) {
+    var id = 'lt-' + l;
+    return '<span class="name">' + l + ' 라인</span><div class="pair t-yellow" id="' + id + '">' +
+      timeInput(id + '-h', l + '라인 시', '시') + COLON + timeInput(id + '-m', l + '라인 분', '분') + '</div>';
+  }).join('');
+  LINES.forEach(function (l) {
+    var id = 'lt-' + l;
+    timePair($(id), $(id + '-h'), $(id + '-m'), {
+      warn: lineTimeError,
+      editValue: function () { return state.lineTimes[l]; },
+      view: function () { return { value: state.lineTimes[l] }; },
+      commit: function (v) { state.lineTimes[l] = v; }
+    });
+  });
+  $('line-times').addEventListener('input', function () { lineTimeError(''); }, true);
+  $('line-time-btn').addEventListener('click', function () {
+    commitFocused();
+    lineTimeError('');
+    $('line-time-dialog').showModal();
+  });
+  /* 닫기·바깥 누르기 전에 입력 중인 칸부터 저장 (아이폰은 버튼을 눌러도 칸이 선택된 채로 남음) */
+  $('line-time-dialog').addEventListener('click', function (e) {
+    if (e.target.tagName !== 'INPUT') commitFocused();
+  }, true);
+  $('line-time-reset').addEventListener('click', function () {
+    LINES.forEach(function (l) { state.lineTimes[l] = null; });
+    lineTimeError('');
+    update();
   });
 
-  function shareText() {
+  function shareTitle(l) { return (l ? l + '라인' : '라인 미선택') + ' 배출 시간'; }
+  function shareText(l) {
     var c = calculate();
-    var lines = [
-      (state.line ? state.line + '라인' : '라인 미선택') + ' 배출 시간',
-      ''
-    ];
+    var lines = [shareTitle(l), ''];
     var count = 0;
     for (var i = 1; i < ROWS; i++) {                 // 첫 줄(회색·빨강)은 공유하지 않고 둘째 줄부터
       if (c[i].left === null && c[i].right === null) continue;
@@ -769,10 +844,26 @@ dialog p.review-note:empty{display:none}
     if (!count) lines.push('둘째 줄부터 계산된 시간이 없습니다.');
     return lines.join('\n');
   }
+  /* 공유창: l 이 있으면 그 라인에 기록된 시간표, 없으면(라인 미선택) 지금 화면의 시간표 */
+  var copyTimer;
+  function showShare(l) {
+    $('share-text').value = l ? (state.shares[l] || shareTitle(l) + '\n\n기록된 시간표가 없습니다.') : shareText(null);
+    $('share-text').scrollTop = 0;
+    clearTimeout(copyTimer);
+    $('copy-btn').textContent = '복사하기';
+    LINES.forEach(function (x) { $('share-' + x).setAttribute('aria-pressed', String(x === l)); });
+  }
+  $('share-lines').innerHTML = LINES.map(function (l) {
+    return '<button type="button" class="btn plain" id="share-' + l + '" data-line="' + l + '">' + l + '라인</button>';
+  }).join('');
+  $('share-lines').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) showShare(b.dataset.line);
+  });
   $('share-btn').addEventListener('click', function () {
     commitFocused();
-    $('share-text').value = shareText();
-    $('send-btn').hidden = !navigator.share;
+    update();
+    showShare(state.line);
     $('share-dialog').showModal();
     $('copy-btn').focus();
     $('share-text').scrollTop = 0;
@@ -789,24 +880,17 @@ dialog p.review-note:empty{display:none}
       navigator.clipboard.writeText(area.value).then(function () { alertInDialog('복사했어요'); }, fallback);
     } else fallback();
   });
-  var copyTimer;
   function alertInDialog(msg) {                    // 선택창 위에서는 버튼 글자로 알려 줌
     var b = $('copy-btn');
     b.textContent = msg;
     clearTimeout(copyTimer);
     copyTimer = setTimeout(function () { b.textContent = '복사하기'; }, 2200);
   }
-  $('send-btn').addEventListener('click', function () {
-    navigator.share({ title: '시간표', text: $('share-text').value }).catch(function (err) {
-      if (err && err.name === 'AbortError') return;
-      $('send-btn').hidden = true;
-      alertInDialog('복사해서 보내 주세요');
-    });
-  });
-
   $('reset-btn').addEventListener('click', function () { commitFocused(); $('reset-dialog').showModal(); });
   $('reset-ok').addEventListener('click', function () {
+    var keep = state.lineTimes;                      // 주기 설정 창의 시간은 지우지 않음
     state = blank();
+    state.lineTimes = keep;
     $('reset-dialog').close();
     update();
     toast('모두 지웠어요.');
@@ -900,12 +984,13 @@ dialog p.review-note:empty{display:none}
     }
     state.start = part[0].time;
     state.startNo = $('start-no').value = no;
+    own();
     update();
 
     var rest = r.list.length - from - part.length;
     inputMsg(lead + '부터 ' + part.length + '건을 시간표에 넣었어요.' +
       (rest > 0 ? ' 10줄을 넘는 ' + rest + '건은 빠졌어요.' : '') +
-      (state.discharge === null ? ' 배출을 설정하면 시간이 더해져요.' : '') +
+      (state.discharge === null ? ' 배출 시간을 입력하면 시간이 더해져요.' : '') +
       (r.changed.length || r.bad.length ? ' 검토에서 확인할 항목이 있어요.' : ''), 'ok');
   }
 
@@ -929,7 +1014,7 @@ dialog p.review-note:empty{display:none}
   /* 주간·야간: 두 번째 줄 종료 시간부터 따져서 마감 시각이거나 넘는 첫 줄을 찾고,
      그 줄의 번호·시작 시간은 남긴 채 종료 시간부터 아래를 비움 */
   function cutShift(name, limit) {
-    if (state.discharge === null) { inputMsg('배출을 설정해야 종료 시간을 알 수 있어요.', 'err'); return; }
+    if (state.discharge === null) { inputMsg('배출 시간을 입력해야 종료 시간을 알 수 있어요.', 'err'); return; }
     var c = calculate(), base = c[1].right;
     if (base === null) { inputMsg('두 번째 줄 종료 시간이 있어야 해요.', 'err'); return; }
     var room = wrap(limit - base);                    // 두 번째 줄 종료에서 마감까지 남은 분
@@ -1041,7 +1126,8 @@ dialog p.review-note:empty{display:none}
     });
   });
 
-  render();
+  if (state.owner === null && state.line) { state.owner = state.line; update(); }   // 이전 버전에서 만들어 둔 표
+  else render();
 })();
 </script>
 </body>
