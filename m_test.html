@@ -78,6 +78,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 .sums output:empty::before{content:"–";opacity:.5}
 @media (max-width:340px){.sums{column-gap:3px}.sums input,.sums output{letter-spacing:-.05em}}
 
+/* 시간 입력 줄: A ea 칸 아래 입력 칸 + 시간만 지우는 아이콘 버튼 */
+.clock{display:flex;align-items:flex-end;gap:4px}
+.clock .f{width:72px}
+.clear{flex:none;width:48px;height:48px;padding:0;display:flex;align-items:center;justify-content:center;
+  background:var(--surface);border:1.5px solid var(--line);border-radius:8px;color:var(--danger)}
+.clear svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+.clear:active{background:var(--field)}
+
 .preview{margin:0;background:var(--field);border-radius:10px;padding:10px 8px;overflow-x:auto;white-space:pre;
   font-family:var(--mono);font-size:13.5px;font-weight:500;line-height:1.9;font-variant-numeric:tabular-nums;user-select:text;-webkit-user-select:text}
 .preview .ph{color:var(--muted);opacity:.6}
@@ -140,6 +148,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
       <label class="f"><span>ea</span><output id="sumEa" for="sum1 sum3" aria-label="수량 합계"></output></label>
       <label class="f"><span>kg</span><output id="sumKg" for="sum2 sum4" aria-label="중량 합계"></output></label>
     </div>
+    <div class="clock">
+      <label class="f"><span>시간</span><input id="clock" inputmode="numeric" maxlength="5" placeholder="00:00" autocomplete="off" enterkeyhint="done" aria-label="시간 입력 (24시간)"></label>
+      <button type="button" class="clear" id="clockClear" aria-label="입력한 시간 지우기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>
+      </button>
+    </div>
+    <p class="msg" id="clockMsg" role="status" hidden>위에서 주기를 선택하면 진입 시작 시간이 입력돼요.</p>
   </section>
 </main>
 
@@ -173,6 +188,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   const STORE = 'kiln-entry-v1';
   const $ = (id) => document.getElementById(id);
   const lineEl = $('line'), cycleEl = $('cycle'), toast = $('toast');
+  const clockEl = $('clock'), clockMsg = $('clockMsg');
 
   const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
   const pad = (n) => String(n).padStart(2, '0');
@@ -282,12 +298,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     cycle: cycleEl.value,
     rows: rows.map((r) => Object.fromEntries(r.keys.map((k) => [k, r.inputs[k].value]))),
     sum: sumInputs.map((input) => input.value),
+    clock: clockEl.value,
   });
   const save = () => { try { localStorage.setItem(STORE, JSON.stringify(snapshot())); } catch (e) {} };
 
   function refresh() {
     $('gap').textContent = GAP[cycleEl.value] ? '+' + GAP[cycleEl.value] + '분' : '';
     rows.forEach(draw);
+    clockMsg.hidden = !(isTime(clockEl.value) && !GAP[cycleEl.value]);
   }
   function clearMessages() {
     rows.forEach((r) => {
@@ -312,6 +330,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     }));
     sumInputs.forEach((input, i) => { input.value = cleanSum(String(state.sum?.[i] ?? '')); });
     SUMS.forEach((s) => { s.out.value = total(s.from); });
+    clockEl.value = formatTime(String(state.clock ?? ''));
+    clockEl.removeAttribute('aria-invalid');
     clearMessages();
     refresh();
   }
@@ -322,7 +342,42 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     save();
   }
 
-  [lineEl, cycleEl].forEach((s) => s.addEventListener('change', changed));
+  // 시간 칸 + 주기별 분 → 진입 시작 시간. 시간 칸에 입력한 값은 그대로 둔다
+  const fillStart = () => {
+    const gap = GAP[cycleEl.value];
+    if (!gap || !isTime(clockEl.value)) return;
+    const start = rows[0].inputs.start;
+    start.value = addMinutes(clockEl.value, gap);
+    start.removeAttribute('aria-invalid');
+  };
+
+  lineEl.addEventListener('change', changed);
+  cycleEl.addEventListener('change', () => { fillStart(); changed(); });
+
+  clockEl.addEventListener('focus', () => requestAnimationFrame(() => {
+    if (document.activeElement === clockEl) clockEl.select();
+  }));
+  clockEl.addEventListener('input', (e) => {
+    clockEl.value = formatTime(clockEl.value);
+    if (clockEl.value.length === 5 && !isTime(clockEl.value)) clockEl.setAttribute('aria-invalid', 'true');
+    else clockEl.removeAttribute('aria-invalid');
+    fillStart();
+    changed();
+    const typing = !e.inputType || e.inputType.startsWith('insert');
+    if (typing && isTime(clockEl.value)) clockEl.blur();
+  });
+  clockEl.addEventListener('blur', () => {
+    if (clockEl.value && !isTime(clockEl.value)) clockEl.setAttribute('aria-invalid', 'true');
+  });
+  clockEl.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); clockEl.blur(); }
+  });
+  // 이 버튼은 시간 칸만 지운다(진입 시작 시간은 그대로)
+  $('clockClear').addEventListener('click', () => {
+    clockEl.value = '';
+    clockEl.removeAttribute('aria-invalid');
+    changed();
+  });
 
   rows.forEach((row) => row.keys.forEach((k) => {
     const input = row.inputs[k];
@@ -443,7 +498,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   $('reset').addEventListener('click', () => {
     document.activeElement?.blur?.();
     const now = snapshot();
-    const hasData = now.line || now.cycle || now.rows.some((r) => KEYS.some((k) => r[k])) || now.sum.some(Boolean);
+    const hasData = now.line || now.cycle || now.rows.some((r) => KEYS.some((k) => r[k])) || now.sum.some(Boolean) || now.clock;
     apply({rows: []});
     save();
     if (!hasData) return;
