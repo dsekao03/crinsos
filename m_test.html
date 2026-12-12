@@ -154,7 +154,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v5h5"/></svg>
       </button>
     </div>
-    <p class="msg" id="clockMsg" role="status" hidden>위에서 주기를 선택하면 진입 시작 시간이 입력돼요.</p>
+    <p class="msg" id="clockMsg" role="status" hidden>위에서 주기를 선택하면 진입 종료 시간이 입력돼요.</p>
   </section>
 </main>
 
@@ -183,6 +183,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
 <script>
 (() => {
   const GAP = {16: 6, 18: 7, 20: 8, 22: 9, 24: 10};
+  // 합계의 시간 칸에서 진입 종료 시간을 만들 때만 쓰는 분
+  const CLOCK_GAP = {16: 18, 18: 21, 20: 24, 22: 27, 24: 30};
   const KEYS = ['no', 'start', 'end', 'ea', 'kg'];
   const ROW_KEYS = [KEYS, ['no', 'start']]; // 두 번째 줄은 번호·시작 칸만 있음
   const STORE = 'kiln-entry-v1';
@@ -342,17 +344,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     save();
   }
 
-  // 시간 칸 + 주기별 분 → 진입 시작 시간. 시간 칸에 입력한 값은 그대로 둔다
-  const fillStart = () => {
-    const gap = GAP[cycleEl.value];
+  // 시간 칸 + 주기별 분 → 진입 종료 시간. 시간 칸에 입력한 값은 그대로 둔다
+  const fillEnd = () => {
+    const gap = CLOCK_GAP[cycleEl.value];
     if (!gap || !isTime(clockEl.value)) return;
-    const start = rows[0].inputs.start;
-    start.value = addMinutes(clockEl.value, gap);
-    start.removeAttribute('aria-invalid');
+    const end = rows[0].inputs.end;
+    end.value = addMinutes(clockEl.value, gap);
+    end.removeAttribute('aria-invalid');
   };
 
   lineEl.addEventListener('change', changed);
-  cycleEl.addEventListener('change', () => { fillStart(); changed(); });
+  cycleEl.addEventListener('change', () => { fillEnd(); changed(); });
 
   clockEl.addEventListener('focus', () => requestAnimationFrame(() => {
     if (document.activeElement === clockEl) clockEl.select();
@@ -361,7 +363,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
     clockEl.value = formatTime(clockEl.value);
     if (clockEl.value.length === 5 && !isTime(clockEl.value)) clockEl.setAttribute('aria-invalid', 'true');
     else clockEl.removeAttribute('aria-invalid');
-    fillStart();
+    fillEnd();
     changed();
     const typing = !e.inputType || e.inputType.startsWith('insert');
     if (typing && isTime(clockEl.value)) clockEl.blur();
@@ -372,7 +374,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid 
   clockEl.addEventListener('keydown', (e) => {
     if (e.key === 'Enter') { e.preventDefault(); clockEl.blur(); }
   });
-  // 이 버튼은 시간 칸만 지운다(진입 시작 시간은 그대로)
+  // 이 버튼은 시간 칸만 지운다(진입 종료 시간은 그대로)
   $('clockClear').addEventListener('click', () => {
     clockEl.value = '';
     clockEl.removeAttribute('aria-invalid');
