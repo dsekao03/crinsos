@@ -188,8 +188,9 @@ textarea{display:block;width:100%;height:240px;resize:vertical;padding:14px;bord
 #delay-input:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
 dialog p.field-error{margin:10px 0 0;color:var(--err);font-size:14px;font-weight:500}
 /* ---------- 주기 설정 창(라인별 배출 시간) ---------- */
-.line-times{display:grid;grid-template-columns:auto minmax(0,180px);justify-content:center;align-items:center;gap:10px 18px}
+.line-times{display:grid;grid-template-columns:auto minmax(0,150px) 84px;justify-content:center;align-items:center;gap:10px 10px}
 .line-times .name{font-size:19px;font-weight:700;white-space:nowrap}
+.line-times .pick{width:100%}
 /* ---------- 공유창 라인 선택 ---------- */
 .share-lines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
 .share-lines .btn{min-height:48px;padding:0 4px}
@@ -268,6 +269,9 @@ dialog p.review-note:empty{display:none}
   .btn{padding:0 8px}
   .pick{gap:6px;padding:0 4px}
   .pick.lineSel{font-size:16px}
+  #line-time-dialog{padding:20px 14px}
+  .line-times{grid-template-columns:auto minmax(0,1fr) 76px;gap:10px 6px}
+  .line-times .name{font-size:17px}
   .status{min-height:60px}
 }
 @media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
@@ -431,7 +435,8 @@ dialog p.review-note:empty{display:none}
       startNo: '',                         // 입력창 시작 번호
       shares: { A: null, B: null, C: null, D: null },  // 공유창에 보여 줄 라인별 시간표 글
       owner: null,                         // 지금 화면의 시간표가 어느 라인 것인지
-      lineTimes: { A: null, B: null, C: null, D: null }  // 주기 설정 창의 라인별 배출 시간 (전체 초기화에서 제외)
+      lineTimes: { A: null, B: null, C: null, D: null }, // 주기 설정 창의 라인별 배출 시간 (전체 초기화에서 제외)
+      lineCycles: { A: null, B: null, C: null, D: null }, // 주기 설정 창의 라인별 주기 (전체 초기화에서 제외, 자동 적용이 이 값으로 계산)
     };
   }
 
@@ -463,6 +468,7 @@ dialog p.review-note:empty{display:none}
       if (CYCLE_ADD[raw.cycle]) s.cycle = Number(raw.cycle);
       if (LINES.indexOf(raw.line) >= 0) s.line = raw.line;
       LINES.forEach(function (l) { if (raw.lineTimes && isTime(raw.lineTimes[l])) s.lineTimes[l] = raw.lineTimes[l]; });
+      LINES.forEach(function (l) { if (raw.lineCycles && CYCLE_ADD[raw.lineCycles[l]]) s.lineCycles[l] = Number(raw.lineCycles[l]); });
       LINES.forEach(function (l) { if (raw.shares && typeof raw.shares[l] === 'string') s.shares[l] = raw.shares[l]; });
       if (LINES.indexOf(raw.owner) >= 0) s.owner = raw.owner;
       ['textY', 'textD', 'startNo'].forEach(function (k) { if (typeof raw[k] === 'string') s[k] = raw[k]; });      for (var i = 0; i < ROWS; i++) {
@@ -741,6 +747,12 @@ dialog p.review-note:empty{display:none}
     $('cycle-btn').textContent = state.cycle === null ? '선택' : state.cycle;
     $('cycle-btn').classList.toggle('empty', state.cycle === null);
     $('cycle-btn').setAttribute('aria-label', '주기 ' + (state.cycle === null ? '선택' : state.cycle));
+    LINES.forEach(function (l) {                                  // 주기 설정 창의 라인별 주기 버튼
+      var b = $('lc-' + l), c = state.lineCycles[l];
+      b.textContent = c === null ? '선택' : c;
+      b.classList.toggle('empty', c === null);
+      b.setAttribute('aria-label', l + '라인 주기 ' + (c === null ? '선택' : c));
+    });
     $('line-btn').textContent = state.line === null ? '선택' : state.line + '라인';
     $('status').textContent = statusText();
     var ready = state.discharge !== null && state.cycle !== null && state.start !== null;
@@ -785,10 +797,13 @@ dialog p.review-note:empty{display:none}
     $('pick-dialog').showModal();
     (selected || box.firstChild).focus();
   }
-  $('cycle-btn').addEventListener('click', function () {
-    openPicker('주기 선택', 'cycle', Object.keys(CYCLE_ADD).map(function (k) {
+  function cycleItems() {
+    return Object.keys(CYCLE_ADD).map(function (k) {
       return { value: Number(k), label: k, note: '+' + CYCLE_ADD[k] + '분' };
-    }), state.cycle, function (v) { state.cycle = v; });
+    });
+  }
+  $('cycle-btn').addEventListener('click', function () {
+    openPicker('주기 선택', 'cycle', cycleItems(), state.cycle, function (v) { state.cycle = v; });
   });
   $('line-btn').addEventListener('click', function () {
     openPicker('라인 선택', 'lineSel', LINES.map(function (l) {
@@ -810,7 +825,8 @@ dialog p.review-note:empty{display:none}
   $('line-times').innerHTML = LINES.map(function (l) {
     var id = 'lt-' + l;
     return '<span class="name">' + l + ' 라인</span><div class="pair t-yellow" id="' + id + '">' +
-      timeInput(id + '-h', l + '라인 시', '시') + COLON + timeInput(id + '-m', l + '라인 분', '분') + '</div>';
+      timeInput(id + '-h', l + '라인 시', '시') + COLON + timeInput(id + '-m', l + '라인 분', '분') + '</div>' +
+      '<button type="button" class="pick cycle empty" id="lc-' + l + '" aria-haspopup="dialog">선택</button>';
   }).join('');
   LINES.forEach(function (l) {
     var id = 'lt-' + l;
@@ -819,6 +835,11 @@ dialog p.review-note:empty{display:none}
       editValue: function () { return state.lineTimes[l]; },
       view: function () { return { value: state.lineTimes[l] }; },
       commit: function (v) { state.lineTimes[l] = v; }
+    });
+  });
+  LINES.forEach(function (l) {
+    $('lc-' + l).addEventListener('click', function () {
+      openPicker(l + '라인 주기 선택', 'cycle', cycleItems(), state.lineCycles[l], function (v) { state.lineCycles[l] = v; });
     });
   });
   $('line-times').addEventListener('input', function () { lineTimeError(''); }, true);
@@ -832,7 +853,7 @@ dialog p.review-note:empty{display:none}
     if (e.target.tagName !== 'INPUT') commitFocused();
   }, true);
   $('line-time-reset').addEventListener('click', function () {
-    LINES.forEach(function (l) { state.lineTimes[l] = null; });
+    LINES.forEach(function (l) { state.lineTimes[l] = null; state.lineCycles[l] = null; });
     lineTimeError('');
     update();
   });
@@ -894,9 +915,10 @@ dialog p.review-note:empty{display:none}
   }
   $('reset-btn').addEventListener('click', function () { commitFocused(); $('reset-dialog').showModal(); });
   $('reset-ok').addEventListener('click', function () {
-    var keep = state.lineTimes;                      // 주기 설정 창의 시간은 지우지 않음
+    var keepTimes = state.lineTimes, keepCycles = state.lineCycles;   // 주기 설정 창의 시간·주기는 지우지 않음
     state = blank();
-    state.lineTimes = keep;
+    state.lineTimes = keepTimes;
+    state.lineCycles = keepCycles;
     $('reset-dialog').close();
     update();
     toast('모두 지웠어요.');
@@ -1027,6 +1049,7 @@ dialog p.review-note:empty{display:none}
   function autoOne() {
     var opens = parseEntries(state.textD, state.line, '배출').opens;
     if (!opens.length) return { text: 'D에서 1차소성 배출의 시작 시간만 적힌 줄(예: 082 18:54~)을 찾지 못했어요.', tone: 'err' };
+    if (state.lineCycles[state.line] === null) return { text: '주기 설정 창(배출 버튼)에서 이 라인의 주기를 선택해 주세요.', tone: 'err' };
     var open = opens[opens.length - 1], guessed = open.prev === null;
     var no = guessed ? pad((Number(open.no) + 999) % 1000, 3) : open.prev;
     state.startNo = $('start-no').value = no;
@@ -1035,24 +1058,27 @@ dialog p.review-note:empty{display:none}
   }
 
   /* 자동 적용: 라인을 고르지 않아도 A~D를 차례로 계산해 라인별 시간표 기록(공유창)에 넣고, 결과를 라인마다 한 줄로 보여 줌.
+     - 주기: 첫 화면의 주기가 아니라 주기 설정 창에서 라인별로 고른 주기로 계산 (고르지 않은 라인은 에러로 알림)
      - 배출 시간: 주기 설정에 적어 둔 라인은 그 시간, 비어 있는 라인은 자동 적용을 누른 순간의 배출 칸 시간
      - 못 찾은 라인은 첫 화면·기록을 건드리지 않고 이유만 알려 줌
-     - 첫 화면에는 마지막으로 계산한 라인이 남는데, 보고 있던 라인을 맨 끝에 계산해서 그 라인이 남게 함 */
+     - 첫 화면에는 마지막으로 계산한 라인(그 라인의 주기·배출 시간)이 남는데, 보고 있던 라인을 맨 끝에 계산해서 그 라인이 남게 함 */
   function autoApplyAll() {
     var base = state.discharge, order = LINES.filter(function (l) { return l !== state.line; });
     if (state.line) order.push(state.line);
     var rows = order.map(function (l) {
-      var keep = { line: state.line, discharge: state.discharge, startNo: state.startNo, owner: state.owner };
+      var keep = { line: state.line, discharge: state.discharge, cycle: state.cycle, startNo: state.startNo, owner: state.owner };
       state.line = l;
+      state.cycle = state.lineCycles[l];
       state.discharge = state.lineTimes[l] !== null ? state.lineTimes[l] : base;
       var res = autoOne();
       if (res.tone !== 'ok') {                         // 실패한 라인은 하던 상태 그대로
-        state.line = keep.line; state.discharge = keep.discharge; state.owner = keep.owner;
+        state.line = keep.line; state.discharge = keep.discharge; state.cycle = keep.cycle; state.owner = keep.owner;
         state.startNo = $('start-no').value = keep.startNo;
         save();
       }
-      if (res.tone === 'ok' && state.discharge !== null)       // 어떤 배출 시간으로 계산했는지 줄 끝에 알려 줌
-        res.text += ' (배출 ' + fmt(state.discharge) + (state.lineTimes[l] !== null ? '' : ' · 주기 설정에 시간이 없어 배출 칸 값 사용') + ')';
+      if (res.tone === 'ok')                                   // 어떤 주기·배출 시간으로 계산했는지 줄 끝에 알려 줌
+        res.text += ' (주기 ' + state.cycle + (state.discharge === null ? '' : ' · 배출 ' + fmt(state.discharge) +
+          (state.lineTimes[l] !== null ? '' : ' · 주기 설정 창에 시간이 없어 배출 칸 값 사용')) + ')';
       return { line: l, text: res.text, tone: res.tone };
     });
     rows.sort(function (x, y) { return LINES.indexOf(x.line) - LINES.indexOf(y.line); });
