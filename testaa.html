@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<title>배출 시간 계산기</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap">
+<style>
+/* 배치: 시안 그대로. 위는 설정을 모은 짙은 조작판(배출/주기/라인 | 공유/초기화·입력), 아래는 밝은 10줄 시간표.
+   색 역할 유지: 초록=번호, 노랑=시간, 회색=시작, 빨강=결과, 주황=주기, 보라=라인, 파랑=버튼 */
+:root{
+  color-scheme: light;
+  --page:#e4e8f0; --sheet:#ffffff; --ink:#1d2639; --muted:#5a657a; --hair:#e6e9f1; --soft:#eef1f7;
+  --panel:#222c42; --panel-ink:#f2f5fb; --panel-muted:#aab6cf; --tool:#303d5a; --tool-hover:#3a496b; --tool-line:#43537a;
+  --blue:#3f74e0; --blue-hover:#3366cc; --ring:rgba(63,116,224,.45);
+  --green-bg:#ddf3e6; --green-ink:#0b5c35; --green-line:#a6d9bc;
+  --yellow-bg:#fff2b8; --yellow-ink:#2f2700; --yellow-line:#ecd35c; --yellow-strong:#9a7d00;
+  --gray-bg:#606b80; --gray-ink:#ffffff; --gray-line:#505a6e;
+  --red-bg:#d4372f; --red-ink:#ffffff; --red-line:#b8261f;
+  --orange-bg:#ffb224; --orange-ink:#2b1a00;
+  --purple-bg:#7b4fca; --purple-ink:#ffffff;
+  --focus-fill:rgba(255,255,255,.92); --focus-fill-dim:rgba(255,255,255,.22);
+  --toast-bg:#1d2639; --toast-ink:#ffffff;
+  --ok:#1f9d60; --todo:#e8940c; --err:#c62828;
+  --delay-bg:#dfe3ea; --delay-ink:#2a3347; --delay-line:#c6ccd8; --delay-on:#c9cfdb;
+  --shadow:0 1px 2px rgba(29,38,57,.08), 0 18px 44px -18px rgba(29,38,57,.28);
+  --font:"IBM Plex Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+  --num:"Barlow Semi Condensed", "Roboto Condensed", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --cell-h:clamp(42px, 5.2vh, 50px);
+  --radius:11px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --page:#0b0f18; --sheet:#131a28; --ink:#e8edf7; --muted:#97a4bd; --hair:#232d42; --soft:#1e2739;
+    --panel:#1c2538; --panel-ink:#f2f5fb; --panel-muted:#9eabc6; --tool:#29344d; --tool-hover:#33415f; --tool-line:#3b496a;
+    --blue:#4a7ee8; --blue-hover:#5b8cf0; --ring:rgba(110,155,255,.55);
+    --green-bg:#133a2a; --green-ink:#93e5b7; --green-line:#235c42;
+    --yellow-bg:#393212; --yellow-ink:#ffe784; --yellow-line:#645719; --yellow-strong:#d9bd3a;
+    --gray-bg:#475167; --gray-ink:#ffffff; --gray-line:#58637a;
+    --red-bg:#c93a33; --red-ink:#ffffff; --red-line:#dc5048;
+    --orange-bg:#f2a61b; --orange-ink:#251600;
+    --purple-bg:#7650c2; --purple-ink:#ffffff;
+    --focus-fill:rgba(255,255,255,.14); --focus-fill-dim:rgba(255,255,255,.2);
+    --toast-bg:#e8edf7; --toast-ink:#151d2d;
+    --ok:#46c486; --todo:#f5ac35; --err:#ff8f86;
+    --delay-bg:#bcc3d0; --delay-ink:#1b2335; --delay-line:#9ca5b7; --delay-on:#a8b0c1;
+    --shadow:0 0 0 1px #232d42, 0 18px 44px -18px rgba(0,0,0,.7);
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --page:#0b0f18; --sheet:#131a28; --ink:#e8edf7; --muted:#97a4bd; --hair:#232d42; --soft:#1e2739;
+  --panel:#1c2538; --panel-ink:#f2f5fb; --panel-muted:#9eabc6; --tool:#29344d; --tool-hover:#33415f; --tool-line:#3b496a;
+  --blue:#4a7ee8; --blue-hover:#5b8cf0; --ring:rgba(110,155,255,.55);
+  --green-bg:#133a2a; --green-ink:#93e5b7; --green-line:#235c42;
+  --yellow-bg:#393212; --yellow-ink:#ffe784; --yellow-line:#645719; --yellow-strong:#d9bd3a;
+  --gray-bg:#475167; --gray-ink:#ffffff; --gray-line:#58637a;
+  --red-bg:#c93a33; --red-ink:#ffffff; --red-line:#dc5048;
+  --orange-bg:#f2a61b; --orange-ink:#251600;
+  --purple-bg:#7650c2; --purple-ink:#ffffff;
+  --focus-fill:rgba(255,255,255,.14); --focus-fill-dim:rgba(255,255,255,.2);
+  --toast-bg:#e8edf7; --toast-ink:#151d2d;
+  --ok:#46c486; --todo:#f5ac35; --err:#ff8f86;
+    --delay-bg:#bcc3d0; --delay-ink:#1b2335; --delay-line:#9ca5b7; --delay-on:#a8b0c1;
+  --shadow:0 0 0 1px #232d42, 0 18px 44px -18px rgba(0,0,0,.7);
+}
+
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--page); color:var(--ink); font-family:var(--font);
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+  padding-block:16px;
+  -webkit-text-size-adjust:100%;
+}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sheet{max-width:600px;margin:0 auto;background:var(--sheet);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}
+
+button{font-family:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:background-color .15s, transform .08s, filter .15s}
+button:active{transform:scale(.97)}
+button:focus-visible{outline:3px solid var(--ring);outline-offset:2px}
+
+/* ---------- 상단 조작판 ---------- */
+.panel{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:22px;padding:18px 22px;background:var(--panel);color:var(--panel-ink)}
+.settings{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:10px 12px;align-items:center}
+.label{font-size:17px;font-weight:600;white-space:nowrap;color:var(--panel-muted)}
+.label.second{padding-left:4px}
+.head{grid-column:2 / 4}
+.label:not(.second){grid-column:1}   /* 배출 칸 오른쪽을 비워 두고 주기는 다음 줄에서 시작 */
+/* 왼쪽은 배출(주기 설정)·공유, 오른쪽은 초기화·입력. 네 버튼 모두 같은 크기 */
+.actions{display:grid;grid-template-columns:84px 84px;grid-template-rows:1fr 1fr;gap:10px;padding-left:22px;border-left:1px solid var(--tool-line)}
+
+.btn{min-height:var(--cell-h);padding:0 16px;border:0;border-radius:var(--radius);background:var(--blue);color:#fff;font-size:16px;font-weight:600;white-space:nowrap}
+.btn:hover{background:var(--blue-hover)}
+.btn.plain{background:var(--soft);color:var(--ink)}
+.btn.plain:hover{filter:brightness(.96)}
+.btn.danger{background:var(--red-bg);color:var(--red-ink)}
+.btn.danger:hover{filter:brightness(1.08)}
+
+.tool{display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;padding:0 4px;border:1px solid var(--tool-line);border-radius:14px;background:var(--tool);color:var(--panel-ink);font-size:14px;font-weight:600;white-space:nowrap}
+.tool:hover{background:var(--tool-hover)}
+.tool svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tool span{transform:translateY(-.5px)}   /* 한글은 아래로 처져 보여서 아이콘 중심에 맞춰 올림 */
+#share-btn{grid-area:2 / 1}
+#line-time-btn{grid-area:1 / 1}
+#reset-btn{grid-area:1 / 2}
+#input-btn{grid-area:2 / 2}
+
+
+.pick{display:flex;align-items:center;justify-content:center;gap:9px;min-width:0;height:var(--cell-h);padding:0 8px;border:0;border-radius:var(--radius);font-size:18px;font-weight:700;white-space:nowrap}
+.pick::after{content:"";width:7px;height:7px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg);opacity:.75}
+.pick:hover{filter:brightness(1.07)}
+.pick.cycle{background:var(--orange-bg);color:var(--orange-ink);font-family:var(--num), var(--font);font-size:23px}
+.pick.cycle.empty{font-family:var(--font);font-size:17px}
+.pick.lineSel{background:var(--purple-bg);color:var(--purple-ink)}
+
+.status{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;margin:0;padding:10px 16px;border-bottom:1px solid var(--hair);font-size:14px;line-height:1.45;color:var(--muted);text-align:center;word-break:keep-all}
+.status::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--todo)}
+.status[data-tone="ok"]::before{background:var(--ok)}
+.status[data-tone="edit"]::before{background:var(--blue)}
+
+/* ---------- 시간표 ---------- */
+.rows{list-style:none;margin:0;padding:14px clamp(12px,4vw,26px) 20px;display:flex;flex-direction:column;gap:8px}
+.row{--g:clamp(8px,3vw,20px);--dw:clamp(44px,13vw,56px);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr) minmax(0,2fr) calc(var(--dw) - var(--g) + 6px);column-gap:var(--g);align-items:center}
+.row:first-child{padding-bottom:13px;margin-bottom:4px;border-bottom:1px solid var(--hair)}   /* 첫 줄만 계산 방식이 다름 */
+
+/* 지연 버튼: 종료 시간 칸 바로 옆, 연회색 */
+.delay{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;width:var(--dw);height:var(--cell-h);margin:0 0 0 calc(6px - var(--g));padding:0;border:1px solid var(--delay-line);border-radius:var(--radius);background:var(--delay-bg);color:var(--delay-ink);font-size:15px;font-weight:600;line-height:1.1}
+.delay small{font-family:var(--num);font-size:13px;font-weight:700;line-height:1}
+.delay small:empty{display:none}
+.delay:hover{filter:brightness(.95)}
+.delay.on{background:var(--delay-on);box-shadow:inset 0 0 0 2px var(--blue)}
+
+/* 시:분 한 칸 */
+.pair{display:grid;grid-template-columns:minmax(0,1fr) 8px minmax(0,1fr);align-items:center;min-width:0;height:var(--cell-h);padding:3px;border:1px solid transparent;border-radius:var(--radius);transition:border-color .15s, box-shadow .15s}
+.t-yellow{background:var(--yellow-bg);color:var(--yellow-ink);border-color:var(--yellow-line)}
+.t-gray{background:var(--gray-bg);color:var(--gray-ink);border-color:var(--gray-line)}
+.t-red{background:var(--red-bg);color:var(--red-ink);border-color:var(--red-line)}
+.colon{display:flex;flex-direction:column;align-items:center;gap:7px}
+.colon::before,.colon::after{content:"";width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.55}
+
+.cell{display:block;width:100%;min-width:0;height:100%;margin:0;padding:0;border:0;border-radius:8px;background:transparent;color:inherit;font-family:var(--num);font-size:25px;font-weight:600;line-height:1;text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+.cell::placeholder{color:currentColor;opacity:.4}
+.cell:placeholder-shown:not(:focus):not([placeholder="––"]){font-family:var(--font);font-size:16px;font-weight:500}
+output.cell{display:flex;align-items:center;justify-content:center;user-select:text}
+output.cell:empty::before{content:"––";opacity:.55}
+input.cell:focus{outline:0;background:var(--focus-fill)}
+.t-gray input.cell:focus{background:var(--focus-fill-dim)}
+.cell::selection{background:var(--blue);color:#fff}
+.pair:focus-within,.num:focus{border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
+.num{width:100%;min-width:0;height:var(--cell-h);margin:0;padding:0 3px;border:1px solid var(--green-line);border-radius:var(--radius);background:var(--green-bg);color:var(--green-ink);font-family:var(--num), var(--font);font-size:23px;font-weight:700;text-align:center;-webkit-appearance:none;appearance:none;transition:border-color .15s, box-shadow .15s}
+.num:focus{outline:0}
+.num.text{font-family:var(--font);font-size:16px;letter-spacing:-.03em;padding:0 1px}
+.num::placeholder{color:currentColor;opacity:.55}
+.num:placeholder-shown:not(:focus){font-family:var(--font);font-size:16px;font-weight:600}
+
+.pair.manual{border:2px dashed var(--yellow-strong);padding:2px}
+.pair.waiting{border:2px dotted var(--yellow-strong);padding:2px}
+.pair.waiting .cell{opacity:.6}
+.pair.flash{animation:flash .9s ease-out}
+@keyframes flash{0%,25%{box-shadow:0 0 0 4px var(--ring)}100%{box-shadow:0 0 0 4px transparent}}
+
+/* ---------- 선택창 ---------- */
+dialog{width:min(380px, calc(100% - 32px));max-height:88%;overflow:auto;padding:22px;border:0;border-radius:22px;background:var(--sheet);color:var(--ink);box-shadow:0 0 0 1px var(--hair), 0 30px 70px -20px rgba(8,12,24,.5)}
+dialog::backdrop{background:rgba(10,15,28,.55);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+dialog h2{margin:0 0 16px;font-size:19px;font-weight:700;text-align:center}
+dialog p{margin:0 0 18px;color:var(--muted);text-align:center;line-height:1.6;word-break:keep-all}
+.options{display:grid;gap:8px}
+.options.lineSel{grid-template-columns:1fr 1fr;gap:10px}
+.option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding:0 20px;border:1px solid transparent;border-radius:14px;background:var(--soft);color:var(--ink);font-size:19px;font-weight:700}
+.option:hover{border-color:var(--blue)}
+.option.cycle span{font-family:var(--num);font-size:26px}
+.option small{font-size:14px;font-weight:500;opacity:.75}
+.option.lineSel{justify-content:center;min-height:76px}
+.option[aria-pressed="true"].cycle{background:var(--orange-bg);color:var(--orange-ink)}
+.option[aria-pressed="true"].lineSel{background:var(--purple-bg);color:var(--purple-ink)}
+.dialog-buttons{display:flex;gap:8px;margin-top:16px}
+.dialog-buttons .btn{flex:1;min-height:48px;padding:0 6px}
+textarea{display:block;width:100%;height:240px;resize:vertical;padding:14px;border:1px solid var(--hair);border-radius:14px;background:var(--soft);color:var(--ink);font-family:var(--font);font-size:16px;line-height:1.7;font-variant-numeric:tabular-nums}
+
+.delay-field{display:flex;align-items:center;justify-content:center;gap:10px}
+.delay-field span{font-size:20px;font-weight:600;color:var(--muted)}
+#delay-dialog{width:min(380px, calc(100% - 32px));margin:10vh auto auto;padding:22px;border-radius:22px}   /* 키보드에 가리지 않게 위쪽에 띄움 */
+#delay-input{width:min(180px,60%);height:66px;margin:0;padding:0 8px;border:2px solid var(--hair);border-radius:16px;background:var(--soft);color:var(--ink);font-family:var(--num);font-size:40px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+#delay-input::placeholder{color:var(--muted);opacity:.45}
+#delay-input:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
+dialog p.field-error{margin:10px 0 0;color:var(--err);font-size:14px;font-weight:500}
+/* ---------- 주기 설정 창(라인별 배출 시간) ---------- */
+.line-times{display:grid;grid-template-columns:auto minmax(0,180px);justify-content:center;align-items:center;gap:10px 18px}
+.line-times .name{font-size:19px;font-weight:700;white-space:nowrap}
+/* ---------- 공유창 라인 선택 ---------- */
+.share-lines{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.share-lines .btn{min-height:48px;padding:0 4px}
+.share-lines .btn[aria-pressed="true"]{background:var(--purple-bg);color:var(--purple-ink)}
+.share-lines + .dialog-buttons{margin-top:8px}
+/* ---------- 입력창(Y·D) / 검토창 ---------- */
+dialog h2:focus{outline:0}
+.yd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 10px}
+.yd label{align-self:center;font-size:20px;font-weight:700;line-height:1.2;text-align:center}
+.yd-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;column-gap:10px}   /* D는 가운데, 화살표는 그 왼쪽 */
+.yd-head label{align-self:auto}
+.arrow{justify-self:end;display:flex;align-items:center;justify-content:center;width:42px;height:34px;margin:0;padding:0;border:1px solid var(--hair);border-radius:10px;background:var(--soft);color:var(--ink)}
+.arrow:hover{border-color:var(--blue)}
+.arrow svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+textarea.yd-text{height:clamp(130px, 26vh, 200px);resize:none;overflow-y:auto;padding:10px;border-radius:12px;font-size:14px;line-height:1.5}
+@media (pointer:coarse){ textarea.yd-text{font-size:16px} }   /* 아이폰은 16px보다 작으면 화면이 확대됨 */
+dialog p.input-msg{display:flex;align-items:center;justify-content:center;min-height:50px;margin:6px 0;font-size:14px;line-height:1.5}
+dialog p.input-msg[data-tone="ok"]{color:var(--ok);font-weight:600}
+dialog p.input-msg[data-tone="err"]{color:var(--err);font-weight:600}
+/* 자동 적용 결과: 라인마다 한 줄씩 (내용이 길면 글자 아래 줄이 라인 이름 뒤에 맞춰 이어짐) */
+dialog p.input-msg.list{flex-direction:column;align-items:stretch;justify-content:flex-start;gap:7px;text-align:left}
+dialog p.input-msg .res{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:.4em;align-items:start;font-weight:600;overflow-wrap:anywhere}
+dialog p.input-msg .res b{font-weight:800;white-space:nowrap}
+dialog p.input-msg .res[data-tone="ok"]{color:var(--ok)}
+dialog p.input-msg .res[data-tone="err"]{color:var(--err)}
+/* 6칸 격자: 윗줄 자동 적용·적용·내용 삭제, 가운데 번호 칸·검토·닫기(각 2칸씩 같은 폭), 아랫줄 주간·야간(각 3칸) */
+.input-buttons{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.input-buttons .btn{grid-column:span 2;min-height:50px;padding:0 4px}
+.input-buttons #start-no{grid-column:span 2}
+.input-buttons #day-btn,.input-buttons #night-btn{grid-column:span 3}
+.btn.auto{background:#17724a;color:#fff}
+.btn.auto:hover{background:#1a8556}
+#start-no{width:100%;min-width:0;height:50px;margin:0;padding:0 3px;border:2px solid var(--green-line);border-radius:var(--radius);background:var(--green-bg);color:var(--green-ink);font-family:var(--num), var(--font);font-size:25px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;-webkit-appearance:none;appearance:none}
+#start-no::placeholder{color:currentColor;opacity:.6;font-family:var(--font);font-size:15px;font-weight:600}
+#start-no:placeholder-shown{font-family:var(--font);font-size:15px;font-weight:600}   /* 숫자 크기(25px) 기준선에 걸려 안내 글씨가 아래로 처지지 않게: 비어 있을 땐 줄 높이를 안내 글씨에 맞춤 */
+textarea.yd-text:focus,#start-no:focus{outline:0;border-color:var(--blue);box-shadow:0 0 0 3px var(--ring)}
+.btn small{margin-left:5px;font-size:13px;font-weight:500;opacity:.8}
+.btn.day{background:var(--orange-bg);color:var(--orange-ink)}
+.btn.night{border:1px solid var(--tool-line);background:var(--panel);color:var(--panel-ink)}
+.btn.day:hover,.btn.night:hover{filter:brightness(1.08)}
+.review-list{list-style:none;margin:0;padding:0;max-height:44vh;overflow-y:auto;border:1px solid var(--hair);border-radius:14px}
+.review-list:empty{display:none}
+.review-list li{display:grid;grid-template-columns:28px 1fr 1fr;align-items:center;gap:8px;padding:7px 14px;font-family:var(--num);font-size:23px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
+.review-list li + li{border-top:1px solid var(--hair)}
+.review-list li span:first-child{font-size:15px;opacity:.65}
+.review-list li.start{background:var(--yellow-bg);color:var(--yellow-ink)}
+dialog p.review-note{margin:10px 0 0;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+dialog p.review-note:empty{display:none}
+
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom, 0px));width:max-content;max-width:calc(100% - 32px);padding:12px 20px;border-radius:999px;background:var(--toast-bg);color:var(--toast-ink);font-size:14px;font-weight:500;line-height:1.45;text-align:center;word-break:keep-all;z-index:20;pointer-events:none;box-shadow:0 10px 30px -10px rgba(0,0,0,.45);animation:rise .2s ease-out}
+@keyframes rise{from{opacity:0;transform:translate(-50%, 8px)}}
+
+/* ---------- 휴대폰 ---------- */
+@media (max-width:599px){
+  body{padding-block:10px}
+  .sheet{border-radius:18px}
+  .panel{grid-template-columns:minmax(0,1fr);gap:12px;padding:14px}
+  .settings{gap:9px 9px}
+  .label{font-size:16px}
+  .label.second{padding-left:0}
+  .actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:42px 42px;gap:8px;padding:12px 0 0;border-left:0;border-top:1px solid var(--tool-line)}
+  .tool{border-radius:var(--radius);font-size:15px}
+  dialog{width:100%;max-width:100%;margin:auto 0 0;padding:22px max(18px, env(safe-area-inset-right, 0px)) calc(18px + env(safe-area-inset-bottom, 0px)) max(18px, env(safe-area-inset-left, 0px));border-radius:24px 24px 0 0}
+  dialog[open]{animation:sheet-up .24s cubic-bezier(.2,.8,.3,1)}
+  @keyframes sheet-up{from{transform:translateY(40px);opacity:.4}}
+  #input-dialog{width:calc(100% - 16px);max-height:calc(100% - 16px);margin:8px auto auto;padding:16px 14px;border-radius:20px}   /* 키보드에 가리지 않게 위쪽에 */
+  #input-dialog h2{margin-bottom:10px}
+  #line-time-dialog{width:calc(100% - 16px);max-height:calc(100% - 16px);margin:8px auto auto;border-radius:20px}   /* 키보드에 가리지 않게 위쪽에 */
+}
+@media (max-width:359px){
+  .panel{padding:12px}
+  .rows{padding-inline:10px}
+  .row{--g:7px;--dw:44px}
+  .cell{font-size:22px}
+  .num{font-size:20px}
+  .btn{padding:0 8px}
+  .pick{gap:6px;padding:0 4px}
+  .pick.lineSel{font-size:16px}
+  .status{min-height:60px}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important;transition:none!important} }
+</style>
+</head>
+<body>
+<main class="sheet">
+  <h1 class="sr">배출 시간 계산기</h1>
+
+  <div class="panel">
+    <div class="settings">
+      <span class="label">배출</span>
+      <div class="pair t-yellow head" id="d-pair">
+        <input class="cell" id="d-h" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="next" placeholder="시" aria-label="배출 시간(시)">
+        <span class="colon" aria-hidden="true"></span>
+        <input class="cell" id="d-m" type="text" inputmode="numeric" autocomplete="off" enterkeyhint="done" placeholder="분" aria-label="배출 시간(분)">
+      </div>
+
+      <span class="label">주기</span>
+      <button type="button" class="pick cycle" id="cycle-btn" aria-haspopup="dialog">선택</button>
+      <span class="label second">라인</span>
+      <button type="button" class="pick lineSel" id="line-btn" aria-haspopup="dialog">선택</button>
+    </div>
+    <div class="actions">
+      <button type="button" class="tool" id="line-time-btn" aria-haspopup="dialog" aria-label="배출 주기 설정" title="주기 설정">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.5"/><path d="M12 8v4.200l3 1.800"/></svg>
+        <span>배출</span>
+      </button>
+      <button type="button" class="tool" id="share-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V4M7.5 8 12 3.5 16.500 8M6 12H5v8h14v-8h-1"/></svg>
+        <span>공유</span>
+      </button>
+      <button type="button" class="tool" id="reset-btn">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.500 9.500a8 8 0 1 1-.3 4.500M4 4.500v5.200h5.200"/></svg>
+        <span>초기화</span>
+      </button>
+      <button type="button" class="tool" id="input-btn" aria-haspopup="dialog">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19.5 8.500l-4-4L4 16v4zM13.500 6.500l4 4"/></svg>
+        <span>입력</span>
+      </button>
+    </div>
+  </div>
+
+  <p class="status" id="status" aria-live="polite"></p>
+  <ol class="rows" id="rows"></ol>
+</main>
+
+<dialog id="pick-dialog" aria-labelledby="pick-title">
+  <h2 id="pick-title"></h2>
+  <div class="options" id="pick-options"></div>
+  <div class="dialog-buttons"><button type="button" class="btn plain" data-close>닫기</button></div>
+</dialog>
+
+<dialog id="line-time-dialog" aria-labelledby="line-time-title">
+  <h2 id="line-time-title" tabindex="-1" autofocus>주기 설정</h2>
+  <div class="line-times" id="line-times"></div>
+  <p class="field-error" id="line-time-error" role="alert" hidden></p>
+  <div class="dialog-buttons">
+    <button type="button" class="btn plain" data-close>닫기</button>
+    <button type="button" class="btn danger" id="line-time-reset">초기화</button>
+  </div>
+</dialog>
+
+<dialog id="share-dialog" aria-labelledby="share-title">
+  <h2 id="share-title">시간표 공유</h2>
+  <textarea id="share-text" readonly aria-label="공유할 내용"></textarea>
+  <div class="share-lines" id="share-lines" role="group" aria-label="공유할 라인"></div>
+  <div class="dialog-buttons">
+    <button type="button" class="btn plain" data-close>닫기</button>
+    <button type="button" class="btn" id="copy-btn">복사하기</button>
+  </div>
+</dialog>
+
+<dialog id="delay-dialog" aria-labelledby="delay-title">
+  <h2 id="delay-title">지연</h2>
+  <p id="delay-desc"></p>
+  <div class="delay-field">
+    <input id="delay-input" type="text" inputmode="numeric" autocomplete="off" maxlength="3" enterkeyhint="done" placeholder="000" aria-label="지연 시간(분)" aria-describedby="delay-error">
+    <span>분</span>
+  </div>
+  <p class="field-error" id="delay-error" role="alert" hidden></p>
+  <div class="dialog-buttons">
+    <button type="button" class="btn plain" data-close>취소</button>
+    <button type="button" class="btn" id="delay-ok">확인</button>
+  </div>
+</dialog>
+
+<dialog id="reset-dialog" aria-labelledby="reset-title">
+  <h2 id="reset-title">모두 지울까요?</h2>
+  <p>배출, 주기, 라인, 시간표, 라인별 공유 내용, Y·D 입력 내용이 모두 지워집니다. 주기 설정의 라인별 시간은 남아요.</p>
+  <div class="dialog-buttons">
+    <button type="button" class="btn plain" data-close autofocus>취소</button>
+    <button type="button" class="btn danger" id="reset-ok">모두 지우기</button>
+  </div>
+</dialog>
+
+<dialog id="input-dialog" aria-labelledby="input-title">
+  <h2 id="input-title" tabindex="-1" autofocus>입력</h2>
+  <div class="yd">
+    <label for="y-text">Y</label>
+    <div class="yd-head">
+      <button type="button" class="arrow" id="d-to-y" aria-label="D 내용을 Y로 옮기기" title="D 내용을 Y로 옮기기">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 6l-6 6 6 6"/></svg>
+      </button>
+      <label for="d-text">D</label>
+    </div>
+    <textarea class="yd-text" id="y-text" spellcheck="false" autocomplete="off" placeholder="붙여넣기"></textarea>
+    <textarea class="yd-text" id="d-text" spellcheck="false" autocomplete="off" placeholder="붙여넣기"></textarea>
+  </div>
+  <p class="input-msg" id="input-msg" role="status"></p>
+  <div class="input-buttons">
+    <button type="button" class="btn auto" id="auto-btn">자동 적용</button>
+    <button type="button" class="btn" id="extract-btn">적용</button>
+    <button type="button" class="btn danger" id="clear-btn">내용 삭제</button>
+    <input id="start-no" type="text" inputmode="numeric" autocomplete="off" maxlength="3" enterkeyhint="done" placeholder="시작 번호" aria-label="시작 번호(세 자리)">
+    <button type="button" class="btn plain" id="review-btn">검토</button>
+    <button type="button" class="btn plain" data-close>닫기</button>
+    <button type="button" class="btn day" id="day-btn">주간<small>20:00</small></button>
+    <button type="button" class="btn night" id="night-btn">야간<small>08:00</small></button>
+  </div>
+</dialog>
+
+<dialog id="review-dialog" aria-labelledby="review-title">
+  <h2 id="review-title" tabindex="-1" autofocus>검토</h2>
+  <p id="review-sum"></p>
+  <ol class="review-list" id="review-list"></ol>
+  <p class="review-note" id="review-note"></p>
+  <div class="dialog-buttons"><button type="button" class="btn plain" data-close>닫기</button></div>
+</dialog>
+
+<div class="toast" id="toast" role="alert" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+
+  var ROWS = 10;
+  var CYCLE_ADD = { 16: 6, 18: 7, 20: 8, 22: 9, 24: 10 };   // 주기별로 더하는 분
+  var LINES = ['A', 'B', 'C', 'D'];
+  var KEY = 'discharge-time-calc-v1';
+  var RANGE_MSG = '시는 00~23, 분은 00~59까지 입력해 주세요.';
+  var $ = function (id) { return document.getElementById(id); };
+
+  /* ---------- 시간 계산 (모든 시간은 0시부터의 분으로 저장) ---------- */
+  function wrap(min) { return ((min % 1440) + 1440) % 1440; }            // 24시간 표기: 24:00 → 00:00
+  function pad(n, len) { return String(n).padStart(len || 2, '0'); }
+  function fmt(min) { return min === null ? '--:--' : pad(Math.floor(min / 60)) + ':' + pad(min % 60); }
+
+  function blank() {
+    return {
+      discharge: null,                   // 배출 칸에 입력한 값
+      cycle: null,
+      line: null,
+      green: new Array(ROWS).fill(''),
+      start: null,                       // 회색 칸
+      entered: new Array(ROWS).fill(null), // 둘째 줄부터 오른쪽 칸에 입력한 시간(배출 더하기 전)
+      manual: new Array(ROWS).fill(null),  // 왼쪽 칸을 직접 고친 경우
+      delay: new Array(ROWS).fill(0),      // 줄마다 지연(분): 해당 줄 종료 시간에 더함
+      textY: '',                           // 입력창 Y 글
+      textD: '',                           // 입력창 D 글
+      startNo: '',                         // 입력창 시작 번호
+      shares: { A: null, B: null, C: null, D: null },  // 공유창에 보여 줄 라인별 시간표 글
+      owner: null,                         // 지금 화면의 시간표가 어느 라인 것인지
+      lineTimes: { A: null, B: null, C: null, D: null }  // 주기 설정 창의 라인별 배출 시간 (전체 초기화에서 제외)
+    };
+  }
+
+  function calculate() {
+    var D = state.discharge;
+    var add = state.cycle === null ? null : CYCLE_ADD[state.cycle];
+    var first = (state.start !== null && D !== null) ? wrap(state.start + D + state.delay[0]) : null;   // 시작 + 배출 + 지연
+    var out = [{ auto: state.start, left: state.start, right: first }];
+    var prev = first;
+    for (var i = 1; i < ROWS; i++) {
+      var auto = (prev !== null && add !== null) ? wrap(prev + add) : null;                    // 윗줄 종료(지연 포함) + 주기 분
+      var m = state.manual[i];
+      if (m && m.base !== auto) { state.manual[i] = m = null; }              // 위 값이 바뀌면 자동값 우선
+      var right = (state.entered[i] !== null && D !== null) ? wrap(state.entered[i] + D + state.delay[i]) : null; // 입력 + 배출 + 지연
+      out.push({ auto: auto, left: m ? m.v : auto, right: right });
+      prev = right;
+    }
+    return out;
+  }
+
+  /* ---------- 저장 / 불러오기 ---------- */
+  function isTime(v) { return Number.isInteger(v) && v >= 0 && v < 1440; }
+  function load() {
+    var s = blank();
+    try {
+      var raw = JSON.parse(localStorage.getItem(KEY));
+      if (!raw) return s;
+      ['discharge', 'start'].forEach(function (k) { if (isTime(raw[k])) s[k] = raw[k]; });
+      if (CYCLE_ADD[raw.cycle]) s.cycle = Number(raw.cycle);
+      if (LINES.indexOf(raw.line) >= 0) s.line = raw.line;
+      LINES.forEach(function (l) { if (raw.lineTimes && isTime(raw.lineTimes[l])) s.lineTimes[l] = raw.lineTimes[l]; });
+      LINES.forEach(function (l) { if (raw.shares && typeof raw.shares[l] === 'string') s.shares[l] = raw.shares[l]; });
+      if (LINES.indexOf(raw.owner) >= 0) s.owner = raw.owner;
+      ['textY', 'textD', 'startNo'].forEach(function (k) { if (typeof raw[k] === 'string') s[k] = raw[k]; });      for (var i = 0; i < ROWS; i++) {
+        if (raw.green && typeof raw.green[i] === 'string') s.green[i] = raw.green[i];
+        if (raw.entered && isTime(raw.entered[i])) s.entered[i] = raw.entered[i];
+        if (raw.delay && Number.isInteger(raw.delay[i]) && raw.delay[i] >= 0 && raw.delay[i] <= 999) s.delay[i] = raw.delay[i];
+        var m = raw.manual && raw.manual[i];
+        if (m && isTime(m.v) && (m.base === null || isTime(m.base))) s.manual[i] = { v: m.v, base: m.base };
+      }
+    } catch (e) { /* 저장 공간을 쓸 수 없으면 빈 화면으로 시작 */ }
+    return s;
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {} }
+
+  var state = load();
+  var pairs = [];
+  var greens = [];
+
+  /* ---------- 알림 ---------- */
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 2600);
+  }
+
+  /* 계산 값이 바뀐 칸을 잠깐 강조 */
+  function flash(el) {
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+  }
+
+  /* ---------- 공통: 누르면 내용 전체 선택 ---------- */
+  function selectOnFocus(el) {
+    var typed = false;
+    el.addEventListener('focus', function () {
+      typed = false;
+      el.select();
+      setTimeout(function () {
+        if (!typed && document.activeElement === el) el.setSelectionRange(0, el.value.length);
+      }, 0);
+    });
+    el.addEventListener('input', function () { typed = true; });
+    el.addEventListener('mouseup', function (e) { e.preventDefault(); });
+  }
+
+  /* ---------- 시:분 한 쌍 ---------- */
+  function timePair(box, hEl, mEl, opt) {
+    var editing = false, before = '', shown;
+    var warn = opt.warn || toast;
+    function show(v) {
+      hEl.value = v === null ? '' : pad(Math.floor(v / 60));
+      mEl.value = v === null ? '' : pad(v % 60);
+    }
+    box.addEventListener('focusin', function () {
+      if (editing) return;
+      editing = true;
+      var target = document.activeElement;
+      show(opt.editValue());
+      before = hEl.value + ':' + mEl.value;
+      if (target === hEl || target === mEl) target.select();
+      if (opt.onEdit) opt.onEdit();
+    });
+    box.addEventListener('focusout', function (e) {
+      if (box.contains(e.relatedTarget)) return;
+      editing = false;
+      var h = hEl.value, m = mEl.value;
+      if (h + ':' + m === before) { render(); return; }          // 바꾸지 않았으면 그대로 (두 번 더해지지 않음)
+      if (h === '' && m === '') { opt.commit(null); update(); return; }
+      var hh = Number(h), mm = Number(m);
+      if (hh > 23 || mm > 59) { warn(RANGE_MSG); render(); return; }
+      opt.commit(hh * 60 + mm); update();
+    });
+    [hEl, mEl].forEach(function (el) {
+      selectOnFocus(el);
+      el.addEventListener('input', function (e) {
+        var v = el.value.replace(/\D/g, '');
+        if (v.length > 2) v = (e.data || '').replace(/\D/g, '').slice(-2) || v.slice(0, 2);
+        el.value = v;
+        if (v.length < 2) return;
+        if (Number(v) > (el === hEl ? 23 : 59)) { warn(RANGE_MSG); el.select(); return; }
+        if (el !== hEl) { el.blur(); return; }                   // 두 자리를 넣으면 자동으로 다음 칸
+        if (opt.live && mEl.value !== '' && Number(mEl.value) <= 59) {   // 시만 고쳐도 바로 반영
+          opt.commit(Number(v) * 60 + Number(mEl.value)); update();
+          before = hEl.value + ':' + mEl.value;
+        }
+        mEl.focus();
+      });
+      el.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (el === hEl) { mEl.focus(); return; }
+          el.blur();
+        } else if (e.key === 'Escape') {
+          var parts = before.split(':'); hEl.value = parts[0]; mEl.value = parts[1]; el.blur();
+        }
+      });
+    });
+    pairs.push({
+      paint: function (calc) {
+        if (editing) return;
+        var view = opt.view(calc);
+        show(view.value);
+        box.classList.toggle('manual', !!view.manual);
+        box.classList.toggle('waiting', !!view.waiting);
+        if (opt.computed && shown !== undefined && view.value !== null && view.value !== shown) flash(box);
+        shown = view.value;
+      }
+    });
+  }
+
+  /* ---------- 시간표 만들기 ---------- */
+  function timeInput(id, label, ph) {
+    return '<input class="cell" id="' + id + '" type="text" inputmode="numeric" autocomplete="off" aria-label="' + label + '" placeholder="' + ph + '">';
+  }
+  var COLON = '<span class="colon" aria-hidden="true"></span>';
+  var html = '';
+  for (var i = 0; i < ROWS; i++) {
+    var n = (i + 1) + '번째 줄 ';
+    html += '<li class="row">' +
+      '<input class="num" id="g-' + i + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" maxlength="12" aria-label="' + n + '번호"' + (i === 0 ? ' placeholder="번호"' : '') + '>';
+    if (i === 0) {
+      html += '<div class="pair t-gray" id="start-pair">' + timeInput('start-h', n + '시작 시', '시') + COLON + timeInput('start-m', n + '시작 분', '분') + '</div>' +
+        '<div class="pair t-red" id="result-pair"><output class="cell" id="result-h" aria-label="' + n + '계산 결과 시"></output>' + COLON +
+        '<output class="cell" id="result-m" aria-label="' + n + '계산 결과 분"></output></div>';
+    } else {
+      html += '<div class="pair t-yellow" id="l-' + i + '">' + timeInput('l-' + i + '-h', n + '왼쪽 시', '––') + COLON + timeInput('l-' + i + '-m', n + '왼쪽 분', '––') + '</div>' +
+        '<div class="pair t-yellow" id="r-' + i + '">' + timeInput('r-' + i + '-h', n + '오른쪽 시', '––') + COLON + timeInput('r-' + i + '-m', n + '오른쪽 분', '––') + '</div>';
+    }
+    html += '<button type="button" class="delay" id="delay-' + i + '"><span>지연</span><small></small></button>';
+    html += '</li>';
+  }
+  $('rows').innerHTML = html;
+
+  /* 배출 칸 */
+  timePair($('d-pair'), $('d-h'), $('d-m'), {
+    live: true,
+    editValue: function () { return state.discharge; },
+    view: function () { return { value: state.discharge }; },
+    commit: function (v) { state.discharge = v; }
+  });
+  /* 회색 칸 */
+  timePair($('start-pair'), $('start-h'), $('start-m'), {
+    editValue: function () { return state.start; },
+    view: function () { return { value: state.start }; },
+    commit: function (v) { state.start = v; own(); }
+  });
+  /* 둘째 줄부터 */
+  for (var r = 1; r < ROWS; r++) (function (i) {
+    timePair($('l-' + i), $('l-' + i + '-h'), $('l-' + i + '-m'), {
+      computed: true,
+      editValue: function () { return calculate()[i].left; },
+      view: function (c) { return { value: c[i].left, manual: !!state.manual[i] }; },
+      commit: function (v) {
+        var auto = calculate()[i].auto;
+        state.manual[i] = (v === null || v === auto) ? null : { v: v, base: auto };
+        own();
+      }
+    });
+    timePair($('r-' + i), $('r-' + i + '-h'), $('r-' + i + '-m'), {
+      computed: true,
+      editValue: function () { return state.entered[i]; },       // 고칠 때는 처음 입력한 시간을 보여 줌
+      view: function (c) {
+        var waiting = state.discharge === null && state.entered[i] !== null;
+        return { value: waiting ? state.entered[i] : c[i].right, waiting: waiting };
+      },
+      commit: function (v) { state.entered[i] = v; own(); },
+      onEdit: function () {
+        if (state.entered[i] !== null && state.discharge !== null) {
+          $('status').textContent = '수정 중: 처음 입력한 시간이 보여요';
+          $('status').dataset.tone = 'edit';
+        }
+      }
+    });
+  })(r);
+
+  /* ---------- 초록 칸 ---------- */
+  for (var g = 0; g < ROWS; g++) (function (i) {
+    var el = $('g-' + i), dirty = false;
+    greens.push(el);
+    selectOnFocus(el);
+    el.addEventListener('input', function () { dirty = true; });
+    el.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); el.blur(); }
+    });
+    el.addEventListener('blur', function () {
+      if (!dirty) return;
+      dirty = false;
+      var v = el.value.trim();
+      var isNumber = /^\d{1,3}$/.test(v);
+      state.green[i] = isNumber ? pad(Number(v), 3) : v;       // 숫자는 세 자리, 글자는 그대로
+      if (isNumber) {                                          // 어느 칸이든 숫자를 넣으면 그 아래 칸들이 +1씩
+        for (var k = i + 1; k < ROWS; k++) state.green[k] = pad((Number(v) + k - i) % 1000, 3);
+      } else if (/^\d{4,}$/.test(v)) {
+        toast('자동 번호는 세 자리(000~999)까지 됩니다.');
+      }
+      own();
+      update();
+    });
+  })(g);
+
+  /* ---------- 지연 ---------- */
+  var delayBtns = [], delayTarget = -1;
+  for (var d = 0; d < ROWS; d++) delayBtns.push($('delay-' + d));
+  function paintDelay() {
+    delayBtns.forEach(function (b, i) {
+      var v = state.delay[i];
+      b.classList.toggle('on', v > 0);
+      b.querySelector('small').textContent = v > 0 ? '+' + v : '';
+      b.setAttribute('aria-label', (i + 1) + '번째 줄 지연' + (v > 0 ? ', 지금 ' + v + '분' : ''));
+    });
+  }
+  function delayError(msg) { $('delay-error').textContent = msg || ''; $('delay-error').hidden = !msg; }
+  function rowName(i) {                       // 줄 이름: 초록 칸에 적힌 번호(글자), 비어 있으면 'N번째 줄'
+    return state.green[i] !== '' ? state.green[i] : (i + 1) + '번째 줄';
+  }
+  function openDelay(i) {
+    commitFocused();
+    delayTarget = i;
+    var cur = state.delay[i], inp = $('delay-input');
+    $('delay-title').textContent = rowName(i) + ' 지연';
+    $('delay-desc').textContent = rowName(i) + ' 종료 시간에 입력한 분을 더해요.' +
+      (cur > 0 ? ' 지금은 +' + cur + '분이에요. 0을 넣으면 없어져요.' : '') +
+      (calculate()[i].right === null ? ' 종료 시간이 채워지면 반영돼요.' : '');
+    inp.value = cur > 0 ? String(cur) : '';
+    delayError('');
+    $('delay-dialog').showModal();
+    inp.focus(); inp.select();
+  }
+  function confirmDelay() {
+    var v = $('delay-input').value;
+    if (v === '') { delayError('분을 숫자로 입력해 주세요 (0~999)'); $('delay-input').focus(); return; }
+    var i = delayTarget, n = Number(v);
+    state.delay[i] = n;
+    own();
+    $('delay-dialog').close();
+    update();
+    toast(n === 0 ? rowName(i) + ' 지연을 없앴어요' : rowName(i) + ' 종료 시간에 ' + n + '분을 더했어요');
+  }
+  $('rows').addEventListener('click', function (e) {
+    var b = e.target.closest('.delay');
+    if (b) openDelay(Number(b.id.split('-')[1]));
+  });
+  $('delay-input').addEventListener('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 3);
+    delayError('');
+  });
+  $('delay-input').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); confirmDelay(); }
+  });
+  $('delay-ok').addEventListener('click', confirmDelay);
+
+  /* ---------- 화면 그리기 ---------- */
+  function statusText() {
+    if (state.discharge === null) return '배출 시간을 입력해 주세요.';
+    if (state.cycle === null) return '주기를 선택해 주세요.';
+    if (state.start === null) return '회색 칸에 시간과 분을 입력해 주세요.';
+    return '배출 ' + fmt(state.discharge) + ', 종료 시간 +' + CYCLE_ADD[state.cycle] + '분 적용';
+  }
+  var shownResult;
+  function render() {
+    var c = calculate();
+    paintDelay();
+    pairs.forEach(function (p) { p.paint(c); });
+    var res = c[0].right;
+    $('result-h').textContent = res === null ? '' : pad(Math.floor(res / 60));
+    $('result-m').textContent = res === null ? '' : pad(res % 60);
+    if (shownResult !== undefined && res !== null && res !== shownResult) flash($('result-pair'));
+    shownResult = res;
+    greens.forEach(function (el, i) {
+      if (el !== document.activeElement) el.value = state.green[i];
+      el.classList.toggle('text', state.green[i] !== '' && !/^\d{1,3}$/.test(state.green[i]));  // 글자는 작게 보여 잘리지 않게
+    });
+    $('cycle-btn').textContent = state.cycle === null ? '선택' : state.cycle;
+    $('cycle-btn').classList.toggle('empty', state.cycle === null);
+    $('cycle-btn').setAttribute('aria-label', '주기 ' + (state.cycle === null ? '선택' : state.cycle));
+    $('line-btn').textContent = state.line === null ? '선택' : state.line + '라인';
+    $('status').textContent = statusText();
+    var ready = state.discharge !== null && state.cycle !== null && state.start !== null;
+    $('status').dataset.tone = ready ? 'ok' : 'todo';
+  }
+  function update() { record(); save(); render(); }
+
+  /* ---------- 라인별 시간표 기록 ----------
+     시간표를 입력한 라인이 그 표의 주인(owner). 라인만 바꾼 상태에서는 앞 라인의 표를 새 라인에 기록하지 않음 */
+  function own() { if (state.line) state.owner = state.line; }
+  function record() {
+    var c = calculate(), l = state.line;
+    if (!l || state.owner !== l) return;
+    var filled = c.some(function (row, i) { return i > 0 && (row.left !== null || row.right !== null); });
+    state.shares[l] = filled ? shareText(l) : null;
+  }
+
+  /* ---------- 버튼 ---------- */
+  function commitFocused() {
+    var a = document.activeElement;
+    if (a && a.tagName === 'INPUT') a.blur();
+  }
+
+  function openPicker(title, kind, items, current, choose) {
+    commitFocused();
+    $('pick-title').textContent = title;
+    var box = $('pick-options');
+    box.textContent = '';
+    box.className = 'options ' + kind;
+    var selected = null;
+    items.forEach(function (item) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'option ' + kind;
+      b.setAttribute('aria-pressed', String(item.value === current));
+      var name = document.createElement('span'); name.textContent = item.label; b.appendChild(name);
+      if (item.note) { var s = document.createElement('small'); s.textContent = item.note; b.appendChild(s); }
+      b.addEventListener('click', function () { choose(item.value); $('pick-dialog').close(); update(); });
+      if (item.value === current) selected = b;
+      box.appendChild(b);
+    });
+    $('pick-dialog').showModal();
+    (selected || box.firstChild).focus();
+  }
+  $('cycle-btn').addEventListener('click', function () {
+    openPicker('주기 선택', 'cycle', Object.keys(CYCLE_ADD).map(function (k) {
+      return { value: Number(k), label: k, note: '+' + CYCLE_ADD[k] + '분' };
+    }), state.cycle, function (v) { state.cycle = v; });
+  });
+  $('line-btn').addEventListener('click', function () {
+    openPicker('라인 선택', 'lineSel', LINES.map(function (l) {
+      return { value: l, label: l + '라인' };
+    }), state.line, chooseLine);
+  });
+  /* 라인을 누를 때만 주기 설정의 시간을 배출에 넣고 바로 적용. 시간이 비어 있는 라인은 배출을 그대로 둠 */
+  function chooseLine(l) {
+    state.line = l;
+    if (state.owner === null) state.owner = l;        // 라인 없이 먼저 만든 표는 처음 고른 라인 것
+    var t = state.lineTimes[l];
+    if (t === null) return;
+    state.discharge = t;
+    toast(l + '라인 배출 ' + fmt(t) + ' 적용했어요');
+  }
+
+  /* ---------- 주기 설정 창 ---------- */
+  function lineTimeError(msg) { $('line-time-error').textContent = msg || ''; $('line-time-error').hidden = !msg; }
+  $('line-times').innerHTML = LINES.map(function (l) {
+    var id = 'lt-' + l;
+    return '<span class="name">' + l + ' 라인</span><div class="pair t-yellow" id="' + id + '">' +
+      timeInput(id + '-h', l + '라인 시', '시') + COLON + timeInput(id + '-m', l + '라인 분', '분') + '</div>';
+  }).join('');
+  LINES.forEach(function (l) {
+    var id = 'lt-' + l;
+    timePair($(id), $(id + '-h'), $(id + '-m'), {
+      warn: lineTimeError,
+      editValue: function () { return state.lineTimes[l]; },
+      view: function () { return { value: state.lineTimes[l] }; },
+      commit: function (v) { state.lineTimes[l] = v; }
+    });
+  });
+  $('line-times').addEventListener('input', function () { lineTimeError(''); }, true);
+  $('line-time-btn').addEventListener('click', function () {
+    commitFocused();
+    lineTimeError('');
+    $('line-time-dialog').showModal();
+  });
+  /* 닫기·바깥 누르기 전에 입력 중인 칸부터 저장 (아이폰은 버튼을 눌러도 칸이 선택된 채로 남음) */
+  $('line-time-dialog').addEventListener('click', function (e) {
+    if (e.target.tagName !== 'INPUT') commitFocused();
+  }, true);
+  $('line-time-reset').addEventListener('click', function () {
+    LINES.forEach(function (l) { state.lineTimes[l] = null; });
+    lineTimeError('');
+    update();
+  });
+
+  function shareTitle(l) { return (l ? l + '라인' : '라인 미선택') + ' 배출 시간'; }
+  function shareText(l) {
+    var c = calculate();
+    var lines = [shareTitle(l), ''];
+    var count = 0;
+    for (var i = 1; i < ROWS; i++) {                 // 첫 줄(회색·빨강)은 공유하지 않고 둘째 줄부터
+      if (c[i].left === null && c[i].right === null) continue;
+      lines.push((state.green[i] || '-') + '   ' + fmt(c[i].left) + '~' + fmt(c[i].right));
+      count++;
+    }
+    if (!count) lines.push('둘째 줄부터 계산된 시간이 없습니다.');
+    return lines.join('\n');
+  }
+  /* 공유창: l 이 있으면 그 라인에 기록된 시간표, 없으면(라인 미선택) 지금 화면의 시간표 */
+  var copyTimer;
+  function showShare(l) {
+    $('share-text').value = l ? (state.shares[l] || shareTitle(l) + '\n\n기록된 시간표가 없습니다.') : shareText(null);
+    $('share-text').scrollTop = 0;
+    clearTimeout(copyTimer);
+    $('copy-btn').textContent = '복사하기';
+    LINES.forEach(function (x) { $('share-' + x).setAttribute('aria-pressed', String(x === l)); });
+  }
+  $('share-lines').innerHTML = LINES.map(function (l) {
+    return '<button type="button" class="btn plain" id="share-' + l + '" data-line="' + l + '">' + l + '라인</button>';
+  }).join('');
+  $('share-lines').addEventListener('click', function (e) {
+    var b = e.target.closest('button');
+    if (b) showShare(b.dataset.line);
+  });
+  $('share-btn').addEventListener('click', function () {
+    commitFocused();
+    update();
+    showShare(state.line);
+    $('share-dialog').showModal();
+    $('copy-btn').focus();
+    $('share-text').scrollTop = 0;
+  });
+  $('copy-btn').addEventListener('click', function () {
+    var area = $('share-text');
+    function fallback() {
+      area.focus(); area.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      alertInDialog(ok ? '복사했어요' : '글을 직접 복사해 주세요');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(area.value).then(function () { alertInDialog('복사했어요'); }, fallback);
+    } else fallback();
+  });
+  function alertInDialog(msg) {                    // 선택창 위에서는 버튼 글자로 알려 줌
+    var b = $('copy-btn');
+    b.textContent = msg;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(function () { b.textContent = '복사하기'; }, 2200);
+  }
+  $('reset-btn').addEventListener('click', function () { commitFocused(); $('reset-dialog').showModal(); });
+  $('reset-ok').addEventListener('click', function () {
+    var keep = state.lineTimes;                      // 주기 설정 창의 시간은 지우지 않음
+    state = blank();
+    state.lineTimes = keep;
+    $('reset-dialog').close();
+    update();
+    toast('모두 지웠어요.');
+  });
+
+  /* ---------- 입력(Y·D): 글에서 번호와 끝 시간 뽑기 ----------
+     '선택한 라인 + 1차소성(1소성) + 진입' 아래의 "075 05:19~06:40 …" 줄에서 075 와 06:40 을 가져온다.
+     "082 18:54~" 처럼 끝 시간이 없는 줄이 나오면 거기서 멈추고, 제목이 다시 나오면 이어서 뽑는다. */
+  var ENTRY = /(^|[^\d:])(\d{3})(?:\s*[.)]|번)?\s+(\d{1,2}):(\d{2})\s*~(?:\s*(\d{1,2}):(\d{2}))?/;
+
+  function toTime(h, m) {
+    h = Number(h); m = Number(m);
+    if (h === 24 && m === 0) return 0;
+    return (h <= 23 && m <= 59) ? h * 60 + m : null;
+  }
+
+  /* want: '진입'(기본) 또는 '배출' — 어느 제목 아래의 줄을 읽을지.
+     found = 끝 시간까지 적힌 줄, opens = "082 18:54~" 처럼 시작 시간만 적힌 줄(prev: 같은 제목 안에서 바로 앞 번호) */
+  function parseEntries(text, line, want) {
+    want = want || '진입';
+    var found = [], bad = [], opens = [], prevNo = null;
+    var cur = { line: null, kiln: null, mode: null }, done = false;
+    function readTitle(str) {
+      var k = str.replace(/\s+/g, '').toUpperCase();
+      var names = k.match(/[A-D](?=라인)/g);
+      var kiln = k.match(/(\d)차?소성/);
+      if (names) {
+        var next = names.indexOf(line) >= 0 ? line : names[names.length - 1];
+        if (next !== cur.line) { done = false; prevNo = null; }
+        cur.line = next;
+      }
+      if (kiln) { cur.kiln = kiln[1]; done = false; prevNo = null; }
+      if (k.indexOf('진입') >= 0) cur.mode = '진입';
+      else if (k.indexOf('배출') >= 0 && (names || kiln || k.length <= 8)) cur.mode = '배출';
+    }
+    text.split(/\r\n|\r|\n/).forEach(function (row) {
+      var s = row.replace(/[～∼〜]/g, '~').replace(/：/g, ':');
+      var m = ENTRY.exec(s);
+      readTitle(m ? s.slice(0, m.index) : s);
+      if (!m || done || cur.line !== line || cur.kiln !== '1' || cur.mode !== want) return;
+      if (m[5] === undefined) { opens.push({ no: m[2], prev: prevNo }); done = true; return; }   // 시작 시간만 있는 줄
+      var t = toTime(m[5], m[6]);
+      if (t === null) { bad.push(row.trim()); return; }
+      found.push({ no: m[2], time: t });
+      prevNo = m[2];
+    });
+    return { found: found, bad: bad, opens: opens };
+  }
+
+  /* Y 다음 D 순서로 누적. 같은 번호가 또 나오면 자리는 그대로 두고 나중 시간으로 바꿈 */
+  function collect() {
+    var list = [], at = {}, changed = [], bad = [];
+    [['Y', state.textY], ['D', state.textD]].forEach(function (src) {
+      var r = parseEntries(src[1], state.line);
+      r.bad.forEach(function (row) { bad.push(src[0] + ': ' + row); });
+      r.found.forEach(function (e) {
+        var i = at[e.no];
+        if (i === undefined) { at[e.no] = list.length; list.push({ no: e.no, time: e.time, from: src[0] }); return; }
+        if (list[i].time !== e.time) {
+          changed.push(e.no + '  ' + fmt(list[i].time) + ' → ' + fmt(e.time));
+          list[i] = { no: e.no, time: e.time, from: src[0] };
+        }
+      });
+    });
+    return { list: list, changed: changed, bad: bad };
+  }
+
+  var NO_LINE = '첫 화면에서 라인을 먼저 선택해 주세요.';
+  function inputMsg(text, tone) {
+    $('input-msg').classList.remove('list');
+    $('input-msg').textContent = text;
+    $('input-msg').dataset.tone = tone || '';
+  }
+  /* rows: [{ line: 'A', text: '...', tone: 'ok' | 'err' }] → "A라인 : ..." 을 줄마다 보여 줌 */
+  function inputRows(rows) {
+    var box = $('input-msg');
+    box.textContent = '';
+    box.dataset.tone = '';
+    box.classList.add('list');
+    rows.forEach(function (r) {
+      var row = document.createElement('span'), name = document.createElement('b'), text = document.createElement('span');
+      row.className = 'res'; row.dataset.tone = r.tone;
+      name.textContent = r.line + '라인 :'; text.textContent = r.text;
+      row.appendChild(name); row.appendChild(text); box.appendChild(row);
+    });
+    box.scrollIntoView({ block: 'nearest' });
+  }
+
+  /* 선택한 라인의 Y·D 내용을 시간표에 넣고 { text, tone } 을 돌려줌 (메시지는 부른 쪽에서 띄움)
+     auto: 자동 적용에서 부른 경우 { open: 시작 시간만 적힌 번호, guessed: 앞 줄이 없어 1을 뺀 번호인지 }
+     list: 라인별 줄로 보여 줄 때라 글 속에 라인 이름을 넣지 않음 */
+  function fillEntries(auto, list) {
+    var L = list ? '' : state.line + '라인 ';
+    if (!state.line) return { text: NO_LINE, tone: 'err' };
+    var r = collect();
+    if (!r.list.length) return { text: 'Y·D에서 ' + L + '1차소성 진입 내용을 찾지 못했어요.', tone: 'err' };
+    if (state.startNo === '') return { text: r.list.length + '건을 찾았어요. 아래 칸에 시작 번호를 넣고 적용을 눌러 주세요.', tone: 'err' };
+    var no = pad(Number(state.startNo), 3), from = -1;
+    var lead = auto ? '배출 ' + auto.open + '번 앞의 ' + no + '번' + (auto.guessed ? '(앞 줄이 없어 1을 뺀 번호)' : '') : no + '번';
+    r.list.forEach(function (e, i) { if (e.no === no) from = i; });
+    if (from < 0) return { text: lead + (auto ? '이 Y·D의 진입 내용에 없어요. 검토에서 번호를 확인해 주세요.' : '은 찾은 내용에 없어요. 검토에서 번호를 확인해 주세요.'), tone: 'err' };
+
+    var part = r.list.slice(from, from + ROWS), last = part.length - 1;
+    for (var i = 0; i < ROWS; i++) {
+      state.green[i] = i <= last ? part[i].no : pad((Number(part[last].no) + i - last) % 1000, 3);
+      state.entered[i] = (i > 0 && i <= last) ? part[i].time : null;   // 첫 줄은 시작 칸, 다음 줄부터 종료 칸
+      state.manual[i] = null;
+      state.delay[i] = 0;
+    }
+    state.start = part[0].time;
+    state.startNo = $('start-no').value = no;
+    own();
+    update();
+
+    var rest = r.list.length - from - part.length;
+    return { tone: 'ok', text: lead + '부터 ' + part.length + '건을 시간표에 넣었어요.' +
+      (rest > 0 ? ' 10줄을 넘는 ' + rest + '건은 빠졌어요.' : '') +
+      (state.discharge === null ? ' 배출 시간을 입력하면 시간이 더해져요.' : '') +
+      (r.changed.length || r.bad.length ? ' 검토에서 확인할 항목이 있어요.' : '') };
+  }
+  function applyEntries() {
+    var res = fillEntries(null, false);
+    inputMsg(res.text, res.tone);
+  }
+
+  /* 자동 적용(한 라인): D 글의 '그 라인 + 1차소성 + 배출' 아래에서 "082 18:54~" 처럼 시작 시간만 적힌 번호를 찾고,
+     그 앞 번호를 시작 번호 칸(초록)에 넣은 뒤 적용과 똑같이 시간표를 채움. 여러 개면 글에서 가장 뒤에 나온 것 */
+  function autoOne() {
+    var opens = parseEntries(state.textD, state.line, '배출').opens;
+    if (!opens.length) return { text: 'D에서 1차소성 배출의 시작 시간만 적힌 줄(예: 082 18:54~)을 찾지 못했어요.', tone: 'err' };
+    var open = opens[opens.length - 1], guessed = open.prev === null;
+    var no = guessed ? pad((Number(open.no) + 999) % 1000, 3) : open.prev;
+    state.startNo = $('start-no').value = no;
+    save();
+    return fillEntries({ open: open.no, guessed: guessed }, true);
+  }
+
+  /* 자동 적용: 라인을 고르지 않아도 A~D를 차례로 계산해 라인별 시간표 기록(공유창)에 넣고, 결과를 라인마다 한 줄로 보여 줌.
+     - 배출 시간: 주기 설정에 적어 둔 라인은 그 시간, 비어 있는 라인은 자동 적용을 누른 순간의 배출 칸 시간
+     - 못 찾은 라인은 첫 화면·기록을 건드리지 않고 이유만 알려 줌
+     - 첫 화면에는 마지막으로 계산한 라인이 남는데, 보고 있던 라인을 맨 끝에 계산해서 그 라인이 남게 함 */
+  function autoApplyAll() {
+    var base = state.discharge, order = LINES.filter(function (l) { return l !== state.line; });
+    if (state.line) order.push(state.line);
+    var rows = order.map(function (l) {
+      var keep = { line: state.line, discharge: state.discharge, startNo: state.startNo, owner: state.owner };
+      state.line = l;
+      state.discharge = state.lineTimes[l] !== null ? state.lineTimes[l] : base;
+      var res = autoOne();
+      if (res.tone !== 'ok') {                         // 실패한 라인은 하던 상태 그대로
+        state.line = keep.line; state.discharge = keep.discharge; state.owner = keep.owner;
+        state.startNo = $('start-no').value = keep.startNo;
+        save();
+      }
+      if (res.tone === 'ok' && state.discharge !== null)       // 어떤 배출 시간으로 계산했는지 줄 끝에 알려 줌
+        res.text += ' (배출 ' + fmt(state.discharge) + (state.lineTimes[l] !== null ? '' : ' · 주기 설정에 시간이 없어 배출 칸 값 사용') + ')';
+      return { line: l, text: res.text, tone: res.tone };
+    });
+    rows.sort(function (x, y) { return LINES.indexOf(x.line) - LINES.indexOf(y.line); });
+    inputRows(rows);
+  }
+
+  /* 주간·야간: 두 번째 줄 종료 시간부터 따져서 마감 시각이거나 넘는 첫 줄을 찾고,
+     그 줄의 번호·시작 시간은 남긴 채 종료 시간부터 아래를 비움 */
+  function cutShift(name, limit) {
+    if (state.discharge === null) { inputMsg('배출 시간을 입력해야 종료 시간을 알 수 있어요.', 'err'); return; }
+    var c = calculate(), base = c[1].right;
+    if (base === null) { inputMsg('두 번째 줄 종료 시간이 있어야 해요.', 'err'); return; }
+    var room = wrap(limit - base);                    // 두 번째 줄 종료에서 마감까지 남은 분
+    if (room > 18 * 60) room -= 1440;                 // 두 번째 줄이 이미 마감을 지난 경우(6시간 이내)
+    var passed = 0, prev = base, from = -1;
+    for (var i = 1; i < ROWS && from < 0; i++) {
+      var t = c[i].right !== null ? c[i].right : c[i].left;   // 종료가 아직 없으면 시작 시간으로 판단
+      if (t === null) continue;
+      var step = wrap(t - prev);                      // 자정을 넘겨도 이어서 셈
+      passed += step > 720 ? step - 1440 : step;
+      prev = t;
+      if (passed >= room) from = i;                   // 마감 시각 포함
+    }
+    if (from < 0) { inputMsg(name + ': ' + fmt(limit) + ' 이후 줄이 없어요.', 'ok'); return; }
+    var first = state.green[from] !== '' ? state.green[from] + '번' : (from + 1) + '번째 줄';
+    state.entered[from] = null;                       // 해당하는 첫 줄은 종료 시간(과 지연)만
+    state.delay[from] = 0;
+    for (var k = from + 1; k < ROWS; k++) {           // 그 아래 줄은 전부
+      state.green[k] = '';
+      state.entered[k] = null;
+      state.manual[k] = null;
+      state.delay[k] = 0;
+    }
+    update();
+    inputMsg(name + '(' + fmt(limit) + '): ' + first + ' 종료 시간부터 지웠어요.', 'ok');
+  }
+  $('day-btn').addEventListener('click', function () { cutShift('주간', 20 * 60); });
+  $('night-btn').addEventListener('click', function () { cutShift('야간', 8 * 60); });
+
+  function openReview() {
+    var box = $('review-list'), sum = NO_LINE, notes = [];
+    box.textContent = '';
+    if (state.line) {
+      var r = collect();
+      var y = r.list.filter(function (e) { return e.from === 'Y'; }).length;
+      var no = state.startNo === '' ? null : pad(Number(state.startNo), 3);
+      sum = r.list.length
+        ? state.line + '라인 · 총 ' + r.list.length + '건 (Y ' + y + ', D ' + (r.list.length - y) + ')'
+        : state.line + '라인 1차소성 진입 내용을 찾지 못했어요.';
+      r.list.forEach(function (e) {
+        var li = document.createElement('li');
+        if (e.no === no) li.className = 'start';
+        [e.from, e.no, fmt(e.time)].forEach(function (text) {
+          var span = document.createElement('span'); span.textContent = text; li.appendChild(span);
+        });
+        box.appendChild(li);
+      });
+      if (r.changed.length) notes.push('같은 번호가 다른 시간으로 또 나와서 나중 시간을 썼어요\n' + r.changed.join('\n'));
+      if (r.bad.length) notes.push('시간이 잘못 적혀 있어 뺀 줄\n' + r.bad.join('\n'));
+    }
+    $('review-sum').textContent = sum;
+    $('review-note').textContent = notes.join('\n\n');
+    $('review-dialog').showModal();
+    box.scrollTop = 0;
+  }
+
+  $('input-btn').addEventListener('click', function () {
+    commitFocused();
+    $('y-text').value = state.textY;
+    $('d-text').value = state.textD;
+    $('start-no').value = state.startNo;
+    inputMsg(state.line ? state.line + '라인 1차소성 진입 내용을 찾아요.' : '자동 적용을 누르면 A~D라인을 한꺼번에 계산해요.');
+    $('input-dialog').showModal();
+  });
+  $('y-text').addEventListener('input', function () { state.textY = this.value; save(); });
+  $('d-text').addEventListener('input', function () { state.textD = this.value; save(); });
+  $('start-no').addEventListener('input', function () {
+    this.value = this.value.replace(/\D/g, '').slice(0, 3);
+    state.startNo = this.value; save();
+  });
+  $('start-no').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); this.blur(); applyEntries(); }
+  });
+  $('extract-btn').addEventListener('click', applyEntries);
+  $('auto-btn').addEventListener('click', function () {
+    if (state.textD.trim() === '') { inputMsg('D 칸에 배출 내용을 붙여 넣어 주세요.', 'err'); return; }
+    autoApplyAll();
+  });
+
+  /* 내용 삭제: Y·D 글만 지움 (시간표·시작 번호는 그대로) */
+  $('clear-btn').addEventListener('click', function () {
+    if (state.textY === '' && state.textD === '') { inputMsg('지울 내용이 없어요.', ''); return; }
+    state.textY = state.textD = '';
+    $('y-text').value = $('d-text').value = '';
+    save();
+    inputMsg('Y·D 내용을 모두 지웠어요.', 'ok');
+  });
+  /* D 옆 화살표: Y를 지우고 D 내용을 그대로 Y에 옮긴 다음, D는 비움 */
+  $('d-to-y').addEventListener('click', function () {
+    if (state.textD.trim() === '') { inputMsg('D가 비어 있어서 Y를 그대로 뒀어요.', 'err'); return; }
+    state.textY = state.textD;
+    state.textD = '';
+    $('y-text').value = state.textY;
+    $('d-text').value = '';
+    $('y-text').scrollTop = 0;
+    $('d-text').scrollTop = 0;
+    save();
+    inputMsg('D 내용을 Y로 옮기고 D는 비웠어요.', 'ok');
+  });
+  $('review-btn').addEventListener('click', openReview);
+
+  document.querySelectorAll('dialog').forEach(function (d) {
+    var downOutside = false;                       // 글을 끌어서 선택하다 창 밖에서 놓아도 닫히지 않게
+    function outside(e) {
+      var b = d.getBoundingClientRect();
+      return e.clientX < b.left || e.clientX > b.right || e.clientY < b.top || e.clientY > b.bottom;
+    }
+    d.addEventListener('pointerdown', function (e) { downOutside = e.target === d && outside(e); });
+    d.addEventListener('click', function (e) {
+      if (e.target.hasAttribute('data-close')) { d.close(); return; }
+      if (e.target === d && downOutside && outside(e)) d.close();   // 창 바깥을 누르면 닫기
+    });
+  });
+
+  if (state.owner === null && state.line) { state.owner = state.line; update(); }   // 이전 버전에서 만들어 둔 표
+  else render();
+})();
+</script>
+</body>
+</html>
