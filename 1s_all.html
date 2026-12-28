@@ -1076,6 +1076,7 @@ dialog p.review-note:empty{display:none}
   var copyTimer;
   function showShare(l) {
     $('share-text').value = l ? (state.shares[l] || shareTitle(l) + '\n\n기록된 시간표가 없습니다.') : shareText(null);
+    $('share-text').value = $('share-text').value.replace(/~--:--$/gm, '~');
     $('share-text').scrollTop = 0;
     clearTimeout(copyTimer);
     $('copy-btn').textContent = '복사하기';
