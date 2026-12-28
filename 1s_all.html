@@ -548,7 +548,7 @@ dialog p.review-note:empty{display:none}
       if (LINES.indexOf(raw.line) >= 0) s.line = raw.line;
       LINES.forEach(function (l) { if (raw.lineTimes && isTime(raw.lineTimes[l])) s.lineTimes[l] = raw.lineTimes[l]; });
       LINES.forEach(function (l) { if (raw.lineCycles && CYCLE_ADD[raw.lineCycles[l]]) s.lineCycles[l] = Number(raw.lineCycles[l]); });
-      LINES.forEach(function (l) { if (raw.shares && typeof raw.shares[l] === 'string') s.shares[l] = raw.shares[l]; });
+      LINES.forEach(function (l) { if (raw.shares && typeof raw.shares[l] === 'string') s.shares[l] = raw.shares[l].replace(/[ \t]+(?=(?:\d\d:\d\d|--:--)~(?:\d\d:\d\d|--:--)$)/gm, ' '); });
       LINES.forEach(function (l) { if (raw.tables) s.tables[l] = readTable(raw.tables[l]); });
       if (LINES.indexOf(raw.owner) >= 0) s.owner = raw.owner;
       ['textY', 'textD', 'startNo'].forEach(function (k) { if (typeof raw[k] === 'string') s[k] = raw[k]; });      for (var i = 0; i < ROWS; i++) {
@@ -1066,7 +1066,7 @@ dialog p.review-note:empty{display:none}
     var count = 0;
     for (var i = 1; i < ROWS; i++) {                 // 첫 줄(회색·빨강)은 공유하지 않고 둘째 줄부터
       if (c[i].left === null && c[i].right === null) continue;
-      lines.push((state.green[i] || '-') + '   ' + fmt(c[i].left) + '~' + fmt(c[i].right));
+      lines.push((state.green[i] || '-') + ' ' + fmt(c[i].left) + '~' + fmt(c[i].right));
       count++;
     }
     if (!count) lines.push('둘째 줄부터 계산된 시간이 없습니다.');
@@ -1340,9 +1340,9 @@ dialog p.review-note:empty{display:none}
     return r.cut ? out : snap;
   }
 
-  /* 라인별 공유 기록(글): "081   14:18~16:10" 줄을 읽어 같은 규칙으로 찾고,
+  /* 라인별 공유 기록(글): "081 14:18~16:10" 줄을 읽어 같은 규칙으로 찾고,
      그 줄은 종료 시간만 "--:--" 로 바꾼 채 남기고 그 아래 줄은 글에서 지움 */
-  var RECORD_ROW = /^(.*)   (\d\d:\d\d|--:--)~(\d\d:\d\d|--:--)$/;
+  var RECORD_ROW = /^(.*?)[ \t]+(\d\d:\d\d|--:--)~(\d\d:\d\d|--:--)$/;
   function minutes(t) { return t === '--:--' ? null : Number(t.slice(0, 2)) * 60 + Number(t.slice(3)); }
   function cutRecord(text, limit) {
     var lines = text.split('\n'), rows = [{ left: null, right: null }], names = [];
@@ -1356,7 +1356,7 @@ dialog p.review-note:empty{display:none}
     if (from === -2) return { kind: 'base' };
     if (from === -1) return { kind: 'none' };
     var kept = lines.slice(0, 2 + from);              // 제목 + 표의 1~from 번째 줄
-    kept[kept.length - 1] = names[from - 1] + ' ' + fmt(rows[from].left) + ' ';
+    kept[kept.length - 1] = names[from - 1] + ' ' + fmt(rows[from].left) + '~--:--';
     return { kind: 'cut', text: kept.join('\n'), first: names[from - 1] !== '-' ? names[from - 1] + '번' : (from + 1) + '번째 줄' };
   }
 
