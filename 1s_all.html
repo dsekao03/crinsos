@@ -1356,7 +1356,7 @@ dialog p.review-note:empty{display:none}
     if (from === -2) return { kind: 'base' };
     if (from === -1) return { kind: 'none' };
     var kept = lines.slice(0, 2 + from);              // 제목 + 표의 1~from 번째 줄
-    kept[kept.length - 1] = names[from - 1] + '   ' + fmt(rows[from].left) + '~--:--';
+    kept[kept.length - 1] = names[from - 1] + ' ' + fmt(rows[from].left) + '~--:--';
     return { kind: 'cut', text: kept.join('\n'), first: names[from - 1] !== '-' ? names[from - 1] + '번' : (from + 1) + '번째 줄' };
   }
 
