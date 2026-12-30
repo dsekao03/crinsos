@@ -974,8 +974,10 @@ dialog p.review-note:empty{display:none}
       opts[(n + opts.length) % opts.length].focus();
     });
     wrap.addEventListener('focusout', function (e) {
-      if (e.relatedTarget && !wrap.contains(e.relatedTarget)) close(false);
+      var to = e.relatedTarget;   // 아이폰은 항목을 누르면 바깥 창(dialog)으로 포커스가 넘어가므로, 감싸고 있는 창은 '벗어남'이 아님
+      if (to && !wrap.contains(to) && !to.contains(wrap)) close(false);
     });
+    menu.addEventListener('mousedown', function (e) { e.preventDefault(); });   // 누르는 순간 포커스가 옮겨 가 목록이 먼저 닫히지 않게
     document.addEventListener('pointerdown', function (e) {
       if (isOpen() && !wrap.contains(e.target)) close(false);
     }, true);
